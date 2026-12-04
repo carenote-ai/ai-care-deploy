@@ -1,0 +1,28 @@
+# external-secrets 2.15.0
+# CRD는 차트가 설치(installCRDs 기본 true)
+serviceAccount:
+  create: true
+  name: external-secrets   # Pod Identity 표(platform/external-secrets)와 같아야 함
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi
+  limits:
+    memory: 192Mi
+# webhook, cert-controller 는 켜 둠(CRD 변환·검증에 필요)
+webhook:
+  create: true
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+certController:
+  create: true
+  resources:
+    requests:
+      cpu: 10m
+      memory: 48Mi
+    limits:
+      memory: 128Mi

@@ -1,0 +1,25 @@
+# keda 2.21.1
+# operator / metricServer / webhooks 3개 Pod 모두 requests·limits 지정(차트 기본 limit 은 1Gi)
+serviceAccount:
+  operator:
+    create: true
+    name: keda-operator   # Pod Identity 표(platform/keda-operator)와 같아야 함
+resources:
+  operator:
+    requests:
+      cpu: 50m
+      memory: 96Mi
+    limits:
+      memory: 256Mi
+  metricServer:
+    requests:
+      cpu: 50m
+      memory: 96Mi
+    limits:
+      memory: 256Mi
+  webhooks:
+    requests:
+      cpu: 25m
+      memory: 48Mi
+    limits:
+      memory: 128Mi

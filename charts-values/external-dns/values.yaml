@@ -1,0 +1,24 @@
+# external-dns 1.24.0
+provider:
+  name: aws
+sources:
+  - ingress
+domainFilters:
+  - carenote-ai.cloud
+policy: upsert-only   # 만들고 고치기만, 지우지 않음
+registry: txt
+txtOwnerId: ai-care
+extraArgs:
+  - --zone-id-filter=Z0921565S07Z8CSW73RL   # 차트에 전용 키가 없어 인자로 전달
+env:
+  - name: AWS_REGION
+    value: ap-northeast-2
+serviceAccount:
+  create: true
+  name: external-dns   # Pod Identity 표(platform/external-dns)와 같아야 함
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi
+  limits:
+    memory: 128Mi

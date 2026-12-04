@@ -1,0 +1,7 @@
+# 루트 앱이 읽는 곳(EKS). apps/ 의 ArgoCD Application 전체. 순서는 각 앱의 sync-wave 가 정함
+# 나중 단계 앱(monitoring, media, 서비스)은 apps/<폴더>/kustomization.yaml 을 만든 뒤 여기에 한 줄씩 추가
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../apps/platform
+  - ../../apps/services
