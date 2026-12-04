@@ -18,7 +18,7 @@ spec:
         releaseName: keda
         valueFiles:
           - $values/charts-values/keda/values.yaml
-    - repoURL: git@github.com:carenote-ai/ai-care-deploy.git
+    - repoURL: https://github.com/carenote-ai/ai-care-deploy.git
       targetRevision: main
       ref: values
   destination:
