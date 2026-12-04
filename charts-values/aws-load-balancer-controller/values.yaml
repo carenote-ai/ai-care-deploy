@@ -1,0 +1,16 @@
+# aws-load-balancer-controller 3.7.1
+clusterName: ai-care
+region: ap-northeast-2
+# IMDS hop limit 1 이라 Pod가 VPC ID를 못 알아냄 -> 직접 입력 (VPC ID는 비밀 아님)
+vpcId: vpc-05ca9e6dde4cd6baf
+# 1대로 줄임(메모리 절약, 매일 새로 만드는 클러스터)
+replicaCount: 1
+serviceAccount:
+  create: true
+  name: aws-load-balancer-controller   # Pod Identity 표(platform/aws-load-balancer-controller)와 같아야 함
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 256Mi

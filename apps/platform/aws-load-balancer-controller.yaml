@@ -1,0 +1,33 @@
+# aws-load-balancer-controller: Helm 차트(외부) + 이 저장소의 charts-values/aws-load-balancer-controller/values.yaml (multi-source)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: aws-load-balancer-controller
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://aws.github.io/eks-charts
+      chart: aws-load-balancer-controller
+      targetRevision: 3.7.1   # 버전 고정. 올릴 때만 PR로 바꿈
+      helm:
+        releaseName: aws-load-balancer-controller
+        valueFiles:
+          - $values/charts-values/aws-load-balancer-controller/values.yaml
+    - repoURL: git@github.com:carenote-ai/ai-care-deploy.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: platform
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false   # 네임스페이스는 namespaces 앱이 만듦
+      - ServerSideApply=true

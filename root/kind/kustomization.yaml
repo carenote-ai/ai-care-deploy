@@ -1,0 +1,40 @@
+# kind 시험용. eks 와 같은 목록에서 AWS 연동 앱 4개를 빼고, hello 는 Ingress 없는 변형을 가리키게 함
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../apps/platform
+  - ../../apps/services
+patches:
+  - target: {kind: Application, name: aws-load-balancer-controller}
+    patch: |-
+      $patch: delete
+      apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      metadata:
+        name: aws-load-balancer-controller
+  - target: {kind: Application, name: external-secrets}
+    patch: |-
+      $patch: delete
+      apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      metadata:
+        name: external-secrets
+  - target: {kind: Application, name: cluster-secret-store}
+    patch: |-
+      $patch: delete
+      apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      metadata:
+        name: cluster-secret-store
+  - target: {kind: Application, name: external-dns}
+    patch: |-
+      $patch: delete
+      apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      metadata:
+        name: external-dns
+  - target: {kind: Application, name: hello}
+    patch: |-
+      - op: replace
+        path: /spec/source/path
+        value: manifests/hello/kind

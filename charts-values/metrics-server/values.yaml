@@ -1,0 +1,7 @@
+# metrics-server 3.14.0 (기본값 + 메모리 limit만 명시)
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    memory: 192Mi
