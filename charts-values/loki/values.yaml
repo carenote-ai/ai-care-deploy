@@ -35,6 +35,13 @@ singleBinary:
   # 기본 StorageClass 가 없어 PVC 를 쓰지 않음(WAL 은 emptyDir). 재시작 때 S3 에 아직 안 올라간 몇 분 로그는 잃을 수 있음
   persistence:
     enabled: false
+  # PVC 를 끄면 /var/loki(WAL·tsdb 임시 파일)가 읽기 전용 루트에 남아 시작이 실패함 → emptyDir 로 붙임
+  extraVolumes:
+    - name: data
+      emptyDir: {}
+  extraVolumeMounts:
+    - name: data
+      mountPath: /var/loki
   resources:
     requests: {cpu: 100m, memory: 256Mi}
     limits: {memory: 512Mi}
