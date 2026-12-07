@@ -14,3 +14,5 @@ resources:
     memory: 128Mi
   limits:
     memory: 256Mi
+# Service 웹훅 끔: type LoadBalancer(NLB)를 쓰지 않음. 켜 두면 LBC 웹훅이 고장 날 때 모든 Service 생성이 막힘
+enableServiceMutatorWebhook: false
