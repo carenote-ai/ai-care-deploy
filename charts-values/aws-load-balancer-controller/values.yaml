@@ -16,3 +16,6 @@ resources:
     memory: 256Mi
 # Service 웹훅 끔: type LoadBalancer(NLB)를 쓰지 않음. 켜 두면 LBC 웹훅이 고장 날 때 모든 Service 생성이 막힘
 enableServiceMutatorWebhook: false
+# 웹훅 인증서를 cert-manager가 발급·갱신. 차트 기본(genCA)은 렌더링마다 CA를 새로 만들어
+# ArgoCD 재렌더링 때 caBundle과 Secret 짝이 깨짐(12/7 첫 배포 x509 실패)
+enableCertManager: true

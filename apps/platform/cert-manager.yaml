@@ -1,0 +1,34 @@
+# cert-manager: Helm 차트(외부) + 이 저장소의 charts-values/cert-manager/values.yaml (multi-source)
+# LBC보다 먼저(wave 0) 설치. LBC 웹훅 인증서를 발급함
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cert-manager
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://charts.jetstack.io
+      chart: cert-manager
+      targetRevision: v1.21.3  # 버전 고정. 올릴 때만 PR로 바꿈
+      helm:
+        releaseName: cert-manager
+        valueFiles:
+          - $values/charts-values/cert-manager/values.yaml
+    - repoURL: https://github.com/carenote-ai/ai-care-deploy.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: platform
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false   # 네임스페이스는 namespaces 앱이 만듦
+      - ServerSideApply=true
