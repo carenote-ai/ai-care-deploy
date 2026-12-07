@@ -1,0 +1,5 @@
+# cert-manager v1.21.3
+# 용도: LBC 웹훅 인증서 발급·보관·자동 갱신(enableCertManager). caBundle은 cainjector가 같은 CA로 채움
+# 리소스는 platform 네임스페이스 LimitRange 기본값(request 50m/64Mi, limit 256Mi)을 씀
+crds:
+  enabled: true   # CRD를 차트가 설치. Application을 지워도 CRD는 남김(keep 기본 true)
