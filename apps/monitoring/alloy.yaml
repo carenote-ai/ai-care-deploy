@@ -1,0 +1,34 @@
+# alloy: Helm 차트(외부) + 이 저장소의 charts-values/alloy/values.yaml (multi-source)
+# 노드마다 Pod 로그를 읽어 Loki 로 보냄(DaemonSet)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: alloy
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://grafana.github.io/helm-charts
+      chart: alloy
+      targetRevision: 1.16.0   # 버전 고정. 올릴 때만 PR로 바꿈
+      helm:
+        releaseName: alloy
+        valueFiles:
+          - $values/charts-values/alloy/values.yaml
+    - repoURL: https://github.com/carenote-ai/ai-care-deploy.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false   # 네임스페이스는 namespaces 앱이 만듦
+      - ServerSideApply=true

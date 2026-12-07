@@ -1,4 +1,4 @@
-# kind 시험용. eks 와 같은 목록에서 AWS 연동 앱 4개와 cert-manager(LB Controller 전용)를 빼고, hello 는 Ingress 없는 변형을 가리키게 함
+# kind 시험용. eks 와 같은 목록에서 AWS 연동 앱 4개와 cert-manager(LB Controller 전용), db-init(RDS)을 빼고, hello 는 Ingress 없는 변형을 가리키게 함
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -40,6 +40,13 @@ patches:
       kind: Application
       metadata:
         name: external-dns
+  - target: {kind: Application, name: db-init}
+    patch: |-
+      $patch: delete
+      apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      metadata:
+        name: db-init
   - target: {kind: Application, name: hello}
     patch: |-
       - op: replace

@@ -1,0 +1,34 @@
+# loki: Helm 차트(외부) + 이 저장소의 charts-values/loki/values.yaml (multi-source)
+# 로그 저장(단일 실행, S3 obs, 보존 14일)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: loki
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://grafana.github.io/helm-charts
+      chart: loki
+      targetRevision: 7.7.0   # 버전 고정. 올릴 때만 PR로 바꿈
+      helm:
+        releaseName: loki
+        valueFiles:
+          - $values/charts-values/loki/values.yaml
+    - repoURL: https://github.com/carenote-ai/ai-care-deploy.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false   # 네임스페이스는 namespaces 앱이 만듦
+      - ServerSideApply=true

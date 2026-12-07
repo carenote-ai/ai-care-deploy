@@ -1,0 +1,50 @@
+# loki 7.7.0 (Loki 3.6, 인프라 3.15-b). 단일 실행 모드, 로그는 S3 obs(14일 뒤 수명 주기 삭제와 같게 보존 14일)
+deploymentMode: SingleBinary
+
+serviceAccount:
+  create: true
+  name: loki   # Pod Identity 표(monitoring/loki)와 같아야 함. S3 obs 읽기·쓰기
+
+loki:
+  auth_enabled: false   # 테넌트 1개
+  commonConfig:
+    replication_factor: 1
+  storage:
+    type: s3
+    bucketNames:
+      chunks: ai-care-obs-944296702922
+      ruler: ai-care-obs-944296702922
+      admin: ai-care-obs-944296702922
+    s3:
+      region: ap-northeast-2
+  schemaConfig:
+    configs:
+      - from: "2026-12-01"
+        store: tsdb
+        object_store: s3
+        schema: v13
+        index: {prefix: loki_index_, period: 24h}
+  limits_config:
+    retention_period: 336h   # 14일
+  compactor:
+    retention_enabled: true
+    delete_request_store: s3
+
+singleBinary:
+  replicas: 1
+  # 기본 StorageClass 가 없어 PVC 를 쓰지 않음(WAL 은 emptyDir). 재시작 때 S3 에 아직 안 올라간 몇 분 로그는 잃을 수 있음
+  persistence:
+    enabled: false
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 512Mi}
+
+# 단일 실행 모드라 나머지 구성 요소는 0
+read: {replicas: 0}
+write: {replicas: 0}
+backend: {replicas: 0}
+gateway: {enabled: false}
+chunksCache: {enabled: false}
+resultsCache: {enabled: false}
+lokiCanary: {enabled: false}
+test: {enabled: false}
