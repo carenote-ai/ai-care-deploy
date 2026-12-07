@@ -1,0 +1,8 @@
+# kustomize 는 상위 폴더 파일을 직접 못 읽어서(보안 제한), root/* 가 이 폴더를 통해 읽음
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - monitoring-base.yaml
+  - kube-prometheus-stack.yaml
+  - loki.yaml
+  - alloy.yaml

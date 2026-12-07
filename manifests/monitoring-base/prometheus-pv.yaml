@@ -1,0 +1,27 @@
+# Prometheus 영구 EBS(persistent 출력 prometheus_ebs_volume_id, gp3 20GB, 2a, 서비스 키 암호화)를 붙이는 정적 PV
+# Retain 이라 밤에 PV·PVC 가 지워져도 볼륨과 지표는 남고, 다음 날 같은 볼륨을 다시 붙임
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: prometheus-ebs
+spec:
+  capacity:
+    storage: 20Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  # kube-prometheus-stack 이 만드는 PVC 이름(StatefulSet volumeClaimTemplate) 하나만 묶이게 함
+  claimRef:
+    namespace: monitoring
+    name: prometheus-kube-prometheus-stack-prometheus-db-prometheus-kube-prometheus-stack-prometheus-0
+  csi:
+    driver: ebs.csi.aws.com
+    volumeHandle: vol-07a76f54825e6b991
+    fsType: ext4
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: topology.kubernetes.io/zone
+              operator: In
+              values: [ap-northeast-2a]

@@ -1,0 +1,112 @@
+# kube-prometheus-stack 94.4.2 (인프라 3.15, SPEC-gitops "Prometheus 영구 볼륨")
+# 대시보드·알림 규칙은 observability 모듈에서 더함. 여기서는 수집·저장·Grafana 접속까지
+
+# EKS 컨트롤 플레인은 AWS 관리라 수집할 수 없음. kube-proxy 지표는 노드 localhost 에만 열려 있음
+kubeControllerManager: {enabled: false}
+kubeScheduler: {enabled: false}
+kubeEtcd: {enabled: false}
+kubeProxy: {enabled: false}
+
+prometheus:
+  prometheusSpec:
+    retention: 30d
+    retentionSize: 18GB   # 볼륨 20GB 중 WAL·압축 여유 2GB
+    # 다른 앱이 만든 ServiceMonitor·PodMonitor 도 모두 수집(차트 라벨이 없어도)
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: {cpu: 200m, memory: 768Mi}
+      limits: {memory: 1536Mi}
+    # 영구 EBS(persistent prometheus_ebs_volume_id)를 정적 PV prometheus-ebs 로 붙임. 기본 StorageClass 는 만들지 않음
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: ""
+          volumeName: prometheus-ebs
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: 20Gi
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {memory: 128Mi}
+
+prometheusOperator:
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 256Mi}
+
+kube-state-metrics:
+  resources:
+    requests: {cpu: 10m, memory: 64Mi}
+    limits: {memory: 256Mi}
+
+# gpu·media 노드에도 떠야 노드 지표가 모임(taint nvidia.com/gpu, dedicated=media)
+prometheus-node-exporter:
+  tolerations:
+    - operator: Exists
+      effect: NoSchedule
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 64Mi}
+
+grafana:
+  serviceAccount:
+    name: grafana   # Pod Identity 표(monitoring/grafana)와 같아야 함
+  # admin 비밀번호: Secrets Manager ai-care/grafana/admin-password → ESO → Secret grafana-admin
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  # 내부 저장소는 RDS grafana DB(계정·DB 는 db-init Job 이 만듦). 비밀번호는 ESO → Secret grafana-db
+  envValueFrom:
+    GF_DATABASE_PASSWORD:
+      secretKeyRef: {name: grafana-db, key: password}
+  grafana.ini:
+    server:
+      root_url: https://grafana.carenote-ai.cloud
+    database:
+      type: postgres
+      host: ai-care.c3qcqqcemzv7.ap-northeast-2.rds.amazonaws.com:5432
+      name: grafana
+      user: grafana
+      ssl_mode: require
+    analytics:
+      check_for_updates: false
+      reporting_enabled: false
+  persistence:
+    enabled: false   # 상태는 RDS 에 있음
+  defaultDashboardsTimezone: Asia/Seoul
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      uid: loki
+      url: http://loki.monitoring.svc:3100
+      access: proxy
+  resources:
+    requests: {cpu: 50m, memory: 192Mi}
+    limits: {memory: 384Mi}
+  sidecar:
+    resources:
+      requests: {cpu: 10m, memory: 64Mi}
+      limits: {memory: 128Mi}
+  # ALB 1개 공유(SPEC-gitops "진입점"). 로그인 필수
+  ingress:
+    enabled: true
+    ingressClassName: alb
+    annotations:
+      alb.ingress.kubernetes.io/group.name: ai-care
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/target-type: ip
+      alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:ap-northeast-2:944296702922:certificate/b50002d4-9f83-4ea7-b7d0-55afdd19a680
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+      alb.ingress.kubernetes.io/healthcheck-path: /api/health
+    hosts: [grafana.carenote-ai.cloud]
+    path: /
+    pathType: Prefix

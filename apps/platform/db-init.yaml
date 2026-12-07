@@ -1,0 +1,34 @@
+# db-init: 이 저장소의 manifests/db-init 를 그대로 적용
+# RDS 에 grafana 계정·DB, vector 확장을 멱등하게 만드는 Job(Sync 훅). Grafana(wave 2)보다 먼저
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: db-init
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/carenote-ai/ai-care-deploy.git
+    targetRevision: main
+    path: manifests/db-init
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: platform
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false   # 네임스페이스는 namespaces 앱이 만듦
+      - ServerSideApply=true
+    # RDS 가 시작 중이거나 ESO 가 아직 비밀을 못 내렸으면 실패하므로 재시도로 기다림
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m
