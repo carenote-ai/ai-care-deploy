@@ -31,3 +31,17 @@ spec:
     syncOptions:
       - CreateNamespace=false   # 네임스페이스는 namespaces 앱이 만듦
       - ServerSideApply=true
+      - RespectIgnoreDifferences=true   # 아래 ignoreDifferences 필드는 동기화 때도 덮어쓰지 않음
+  # 차트가 렌더링할 때마다 웹훅 CA를 새로 만듦(genCA). ArgoCD가 다시 렌더링하면 caBundle만 바뀌어
+  # 파드 인증서(Secret)와 짝이 깨지고 웹훅 호출이 x509로 실패함(12/7 첫 배포). 처음 만든 값을 유지함.
+  # 클러스터를 상시 운영하게 되면 cert-manager(enableCertManager)로 바꾸고 이 블록을 지움.
+  ignoreDifferences:
+    - group: admissionregistration.k8s.io
+      kind: MutatingWebhookConfiguration
+      jqPathExpressions: [".webhooks[].clientConfig.caBundle"]
+    - group: admissionregistration.k8s.io
+      kind: ValidatingWebhookConfiguration
+      jqPathExpressions: [".webhooks[].clientConfig.caBundle"]
+    - kind: Secret
+      name: aws-load-balancer-tls
+      jsonPointers: [/data]
