@@ -18,6 +18,11 @@ prometheus:
     resources:
       requests: {cpu: 200m, memory: 768Mi}
       limits: {memory: 1536Mi}
+    # Prometheus 를 지우면 PVC 도 지움. 남으면 PV pv-protection 때문에 밤 삭제(monitoring-base, 루트 앱)가 멈춤(12/7).
+    # PV 가 Retain 이라 EBS 볼륨과 지표는 남고 다음 날 다시 붙음
+    persistentVolumeClaimRetentionPolicy:
+      whenDeleted: Delete
+      whenScaled: Retain
     # 영구 EBS(persistent prometheus_ebs_volume_id)를 정적 PV prometheus-ebs 로 붙임. 기본 StorageClass 는 만들지 않음
     storageSpec:
       volumeClaimTemplate:
