@@ -1,4 +1,5 @@
 # ALB 1개 공유(group.name=ai-care). 모든 Ingress에 같은 annotation
+# 인증서는 적지 않음: LB Controller 가 rules 의 host 로 ACM 인증서(carenote-ai.cloud, *.carenote-ai.cloud)를 찾아 붙임
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -8,7 +9,6 @@ metadata:
     alb.ingress.kubernetes.io/group.name: ai-care
     alb.ingress.kubernetes.io/scheme: internet-facing
     alb.ingress.kubernetes.io/target-type: ip
-    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:ap-northeast-2:944296702922:certificate/b50002d4-9f83-4ea7-b7d0-55afdd19a680
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
     alb.ingress.kubernetes.io/ssl-redirect: "443"
     alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
