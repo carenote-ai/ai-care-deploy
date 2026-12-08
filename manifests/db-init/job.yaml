@@ -1,5 +1,5 @@
 # RDS 에 DB·계정을 멱등하게 만드는 Job(인프라 3.7·3.15·3.21). ArgoCD Sync 훅이라 이 앱이 동기화될 때마다 다시 돎
-# 지금 만드는 것: grafana 계정·DB, aicare DB 의 vector 확장. grafana_ro·ml_job·mlflow 는 비밀값을 넣은 뒤 여기에 더함
+# 지금 만드는 것: grafana 계정·DB, aicare DB 의 vector 확장, 앱 계정 app(SPEC-apps 결정 1). grafana_ro·ml_job·mlflow 는 비밀값을 넣은 뒤 여기에 더함
 # RDS 가 아침에 시작 중이면 접속이 실패함 → backoffLimit 으로 재시도(10s 부터 2배, 최대 약 10분)
 apiVersion: batch/v1
 kind: Job
@@ -39,20 +39,27 @@ spec:
               valueFrom: {secretKeyRef: {name: db-init-master, key: password}}
             - name: GRAFANA_DB_PASSWORD
               valueFrom: {secretKeyRef: {name: db-init-grafana, key: password}}
+            - name: APP_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: db-init-app, key: password}}
           command: ["/bin/sh", "-c"]
           # 비밀번호는 psql 변수(:'grafana_pw')로 넘겨 따옴표 처리됨. 명령 인자·로그에 남지 않음
           # CREATE DATABASE ... OWNER 는 PG16+ 에서 마스터가 그 역할로 SET ROLE 할 수 있어야 해서 쓰지 않고,
           # 마스터 소유 DB 에 grafana 가 쓸 권한(CONNECT, public 스키마 USAGE·CREATE)을 줌
+          # app: aicare DB 에서 마이그레이션이 표를 만들고(public 스키마 CREATE) 앱이 읽고 씀. 만든 표는 app 소유
           args:
             - |
               set -eu
-              psql -v ON_ERROR_STOP=1 -v grafana_pw="$GRAFANA_DB_PASSWORD" <<'SQL'
+              psql -v ON_ERROR_STOP=1 -v grafana_pw="$GRAFANA_DB_PASSWORD" -v app_pw="$APP_DB_PASSWORD" <<'SQL'
               SELECT 'CREATE ROLE grafana LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'grafana')\gexec
               ALTER ROLE grafana WITH LOGIN PASSWORD :'grafana_pw';
               SELECT 'CREATE DATABASE grafana' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'grafana')\gexec
               REVOKE CONNECT ON DATABASE grafana FROM PUBLIC;
               GRANT CONNECT, TEMPORARY ON DATABASE grafana TO grafana;
               CREATE EXTENSION IF NOT EXISTS vector;
+              SELECT 'CREATE ROLE app LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'app')\gexec
+              ALTER ROLE app WITH LOGIN PASSWORD :'app_pw';
+              GRANT CONNECT, TEMPORARY ON DATABASE aicare TO app;
+              GRANT USAGE, CREATE ON SCHEMA public TO app;
               \c grafana
               GRANT USAGE, CREATE ON SCHEMA public TO grafana;
               SQL
