@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+# 태그는 ai-care-service build.yml 이 바꿈(커밋 SHA 12자리, 불변)
+images:
+  - name: fe
+    newName: 944296702922.dkr.ecr.ap-northeast-2.amazonaws.com/ai-care/fe
+    newTag: 9235c76e723c
