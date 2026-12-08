@@ -1,0 +1,52 @@
+# care-app·admin-web 정적 파일 + APK 다운로드 프록시(nginx-unprivileged, ai-care-service apps/Dockerfile)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fe
+  namespace: app
+  labels:
+    app: fe
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fe
+  template:
+    metadata:
+      labels:
+        app: fe
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101    # 이미지의 nginx 사용자
+        runAsGroup: 101
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: nginx
+          image: fe
+          env:
+            # APK 버킷 주소(계정 ID 포함)는 Terraform 이 만든 ConfigMap 에서 읽음
+            - name: APK_BUCKET_HOST
+              valueFrom: {configMapKeyRef: {name: aws-endpoints, key: APK_BUCKET_HOST}}
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 5
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}   # 시작 때 만드는 설정(/tmp/nginx)·캐시·pid
+      volumes:
+        - {name: tmp, emptyDir: {}}

@@ -1,0 +1,33 @@
+# ALB 1개 공유(group.name=ai-care). 인증서는 LB Controller 가 host 로 ACM 에서 찾음
+# group.order 100: api Ingress 의 /api 규칙(기본 0)이 이 / 규칙보다 먼저 검사되게 함
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fe
+  namespace: app
+  annotations:
+    alb.ingress.kubernetes.io/group.name: ai-care
+    alb.ingress.kubernetes.io/group.order: "100"
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/healthcheck-path: /healthz
+spec:
+  ingressClassName: alb
+  rules:
+    - host: carenote-ai.cloud
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: {name: fe, port: {name: http}}
+    - host: admin.carenote-ai.cloud
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: {name: fe, port: {name: http}}
