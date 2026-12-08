@@ -11,10 +11,11 @@ loki:
     replication_factor: 1
   storage:
     type: s3
+    # 버킷 이름(계정 ID 포함)은 Terraform 이 만든 ConfigMap aws-endpoints 에서 읽음(-config.expand-env)
     bucketNames:
-      chunks: ai-care-obs-944296702922
-      ruler: ai-care-obs-944296702922
-      admin: ai-care-obs-944296702922
+      chunks: ${S3_OBS_BUCKET}
+      ruler: ${S3_OBS_BUCKET}
+      admin: ${S3_OBS_BUCKET}
     s3:
       region: ap-northeast-2
   schemaConfig:
@@ -36,6 +37,11 @@ singleBinary:
   persistence:
     enabled: false
   # PVC 를 끄면 /var/loki(WAL·tsdb 임시 파일)가 읽기 전용 루트에 남아 시작이 실패함 → emptyDir 로 붙임
+  extraArgs:
+    - -config.expand-env=true
+  extraEnvFrom:
+    - configMapRef:
+        name: aws-endpoints
   extraVolumes:
     - name: data
       emptyDir: {}
