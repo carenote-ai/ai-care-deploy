@@ -1,0 +1,71 @@
+# LiteLLM 프록시(SPEC-llm). 워커가 OpenAI 형식으로 부르면 Bedrock(B단계부터 vLLM 먼저)으로 보냄
+# 시작할 때 RDS DB litellm 에 자기 표를 만듦(Prisma 마이그레이션). DB 가 아직 없으면 재시작하다 db-init 뒤에 풀림
+# 로컬 시험(12/9): 읽기 전용 루트 + /tmp 만 쓰기로 마이그레이션·시작 OK, 대기 메모리 약 630Mi
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: litellm
+  namespace: llm
+  labels:
+    app: litellm
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: litellm
+  template:
+    metadata:
+      labels:
+        app: litellm
+    spec:
+      serviceAccountName: litellm
+      # app 노드 2대에 1개씩. GPU 노드(taint)는 세지 않음(Honor) — 안 그러면 GPU 노드를 켰을 때 0개인 노드로 잡혀 롤아웃이 막힘
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
+          labelSelector:
+            matchLabels:
+              app: litellm
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534   # 이미지의 nobody
+        runAsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: litellm
+          image: litellm
+          args: ["--config", "/etc/litellm/config.yaml", "--port", "4000"]
+          envFrom:
+            # LITELLM_MASTER_KEY, LITELLM_SALT_KEY, DATABASE_URL
+            - secretRef: {name: litellm}
+          env:
+            - {name: AWS_REGION, value: ap-northeast-2}
+          ports:
+            - name: http
+              containerPort: 4000
+          # 마이그레이션 포함 시작 약 15초(로컬). RDS 가 아침에 시작 중일 수 있어 넉넉히 5분
+          startupProbe:
+            httpGet: {path: /health/liveliness, port: http}
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /health/readiness, port: http}   # DB 연결까지 확인
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health/liveliness, port: http}
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 100m, memory: 768Mi}
+            limits: {memory: 1536Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: config, mountPath: /etc/litellm, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: config, configMap: {name: litellm-config}}
+        - {name: tmp, emptyDir: {}}

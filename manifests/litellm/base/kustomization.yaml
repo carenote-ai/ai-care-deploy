@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - external-secrets.yaml
+  - service-account.yaml
+  - deployment.yaml
+  - service.yaml
+  - pdb.yaml
+# 설정이 바뀌면 이름 해시가 바뀌어 Deployment 가 새 Pod 로 교체됨
+configMapGenerator:
+  - name: litellm-config
+    namespace: llm
+    files:
+      - config.yaml
+# 비루트 이미지(사용자 65534). LTS 1.108.28, 태그가 바뀌어도 같은 이미지를 받도록 digest 고정
+images:
+  - name: litellm
+    newName: ghcr.io/berriai/litellm-non_root
+    digest: sha256:4b061e03736260065c8ce34e0652f8f8c3459a23a66c63fe5070ed5fbf2780fa

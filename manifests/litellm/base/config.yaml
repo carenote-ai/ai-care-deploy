@@ -1,0 +1,26 @@
+# LiteLLM 모델 목록(SPEC-llm "모델 목록"). 앱은 report·embedding 이름만 앎. 바꾸면 ConfigMap 해시가 바뀌어 Pod 가 다시 뜸
+# Bedrock 자격 증명은 Pod Identity(llm/litellm → persistent iam.tf litellm 역할). 키를 여기 넣지 않음
+# report-fallback: report 가 실패하면 넘어감. 가상 키가 report-fallback 도 허용해야 넘어감(12/9 로컬 확인)
+model_list:
+  - model_name: report
+    litellm_params:
+      model: bedrock/apac.amazon.nova-lite-v1:0
+      aws_region_name: ap-northeast-2
+  - model_name: report-fallback
+    litellm_params:
+      model: bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0
+      aws_region_name: ap-northeast-2
+  - model_name: embedding
+    litellm_params:
+      model: bedrock/amazon.titan-embed-text-v2:0
+      aws_region_name: ap-northeast-2
+# B단계: report 맨 앞에 vLLM(openai/<모델> @ http://vllm.llm.svc.cluster.local:8000/v1) 추가
+router_settings:
+  fallbacks: [{"report": ["report-fallback"]}]
+litellm_settings:
+  num_retries: 1
+  request_timeout: 120
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  database_url: os.environ/DATABASE_URL
+  store_prompts_in_spend_logs: false   # 호출 기록에 입력·출력(건강 정보)을 남기지 않음. 모델·토큰·지연만
