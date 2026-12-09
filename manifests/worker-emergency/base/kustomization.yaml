@@ -2,6 +2,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - worker-emergency.yaml
+  - external-secrets.yaml
 # RDS CA(api 와 같은 공개 인증서). 이름을 api 의 rds-ca 와 다르게 둠: 같은 이름이면 내용이 같아 해시까지 같아져 두 앱이 한 ConfigMap 을 서로 관리하게 됨
 configMapGenerator:
   - name: rds-ca-worker
