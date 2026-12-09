@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - dlq-handler.yaml
+# RDS CA(api 와 같은 공개 인증서). 이름을 앱마다 다르게 둠: 같은 이름이면 내용이 같아 해시까지 같아져 여러 앱이 한 ConfigMap 을 서로 관리하게 됨
+configMapGenerator:
+  - name: rds-ca-dlq-handler
+    namespace: app
+    files:
+      - rds-ca.pem=rds-ca-ap-northeast-2.pem
+# 태그는 ai-care-service build.yml 이 바꿈(커밋 SHA 12자리, 불변)
+images:
+  - name: dlq-handler
+    newName: 944296702922.dkr.ecr.ap-northeast-2.amazonaws.com/ai-care/dlq-handler
+    newTag: 5699f2a7d47a
