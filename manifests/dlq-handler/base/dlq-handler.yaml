@@ -48,6 +48,9 @@ spec:
             - {name: OPS_ALERT_PROVIDER, value: discord}
             - name: DISCORD_OPS_WEBHOOK_URL
               valueFrom: {secretKeyRef: {name: discord-ops, key: DISCORD_OPS_WEBHOOK_URL}}
+            - {name: MOCK_119_PROVIDER, value: discord}
+            - name: DISCORD_119_WEBHOOK_URL
+              valueFrom: {secretKeyRef: {name: discord-mock119, key: DISCORD_119_WEBHOOK_URL}}
           ports:
             - name: http
               containerPort: 3002
