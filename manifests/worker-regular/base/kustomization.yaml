@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - worker-regular.yaml
+  - external-secrets.yaml
+  - scaled-object.yaml
+# RDS CA(api 와 같은 공개 인증서). 다른 앱과 이름을 다르게 둠(같은 이름이면 해시까지 같아져 두 앱이 한 ConfigMap 을 서로 관리)
+configMapGenerator:
+  - name: rds-ca-regular
+    namespace: app
+    files:
+      - rds-ca.pem=rds-ca-ap-northeast-2.pem
+# 태그는 ai-care-service build.yml 이 바꿈(커밋 SHA 12자리, 불변). worker-emergency 와 같은 이미지
+images:
+  - name: worker
+    newName: 944296702922.dkr.ecr.ap-northeast-2.amazonaws.com/ai-care/worker
+    newTag: "2007214303e7"

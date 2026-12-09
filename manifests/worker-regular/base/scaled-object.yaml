@@ -1,0 +1,31 @@
+# 보고서 큐 길이로 worker-regular 를 1~3대로 늘이고 줄임(SPEC-llm 결정 4)
+# KEDA 는 자기 Pod Identity(keda-operator, 보고서 큐 GetQueueAttributes 만)로 큐 길이를 읽음
+# 큐 주소는 워커 컨테이너의 SQS_REPORT_QUEUE_URL(ConfigMap aws-endpoints)에서 읽어 이 저장소에 계정 ID 를 쓰지 않음
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: aws-pod-identity
+  namespace: app
+spec:
+  podIdentity:
+    provider: aws
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker-regular
+  namespace: app
+spec:
+  scaleTargetRef:
+    name: worker-regular
+  minReplicaCount: 1
+  maxReplicaCount: 3
+  pollingInterval: 30    # 초마다 큐 길이 확인
+  cooldownPeriod: 300    # 큐가 빈 뒤 5분 지나 줄임
+  triggers:
+    - type: aws-sqs-queue
+      authenticationRef: {name: aws-pod-identity}
+      metadata:
+        queueURLFromEnv: SQS_REPORT_QUEUE_URL
+        queueLength: "5"   # 대당 메시지 5개 기준(보이는 것 + 처리 중). 시험 뒤 조정
+        awsRegion: ap-northeast-2
