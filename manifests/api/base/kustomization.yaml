@@ -1,0 +1,24 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - external-secrets.yaml
+  - service-account.yaml
+  - migrate-job.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+# RDS 서버 인증서 확인용 CA(공개 인증서, ap-northeast-2 번들). DB_URL 이 sslmode=verify-full 이라 Node 기본 CA 목록에 이것을 더함(NODE_EXTRA_CA_CERTS)
+# 원본: https://truststore.pki.rds.amazonaws.com/ap-northeast-2/ap-northeast-2-bundle.pem (RDS 의 CA 는 rds-ca-rsa2048-g1)
+configMapGenerator:
+  - name: rds-ca
+    namespace: app
+    files:
+      - rds-ca.pem=rds-ca-ap-northeast-2.pem
+    options:
+      annotations:
+        argocd.argoproj.io/sync-wave: "-1"   # 마이그레이션 Job(wave 0)보다 먼저
+# 태그는 ai-care-service build.yml 이 바꿈(커밋 SHA 12자리, 불변). 마이그레이션 Job 도 같은 이미지
+images:
+  - name: api
+    newName: 944296702922.dkr.ecr.ap-northeast-2.amazonaws.com/ai-care/api
+    newTag: 401271ad4c16

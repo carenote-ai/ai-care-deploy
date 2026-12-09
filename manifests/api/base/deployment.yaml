@@ -1,0 +1,69 @@
+# API 서버(Fastify, backend/api). /health 는 살아 있음, /ready 는 DB 연결까지 확인
+# 운영 KMS 키 ID(FIELD_ENCRYPTION_KMS_KEY_ID)가 아직 없어 대상자·사건 API 는 앱이 열지 않음(#358). 배포는 막지 않음
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: app
+  labels:
+    app: api
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"   # 마이그레이션 Job(wave 0) 성공 뒤
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      serviceAccountName: api
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000   # 이미지의 node 사용자
+        runAsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: api
+          image: api
+          envFrom:
+            # SQS_*_QUEUE_URL, S3_BUCKET(계정 ID 포함, Terraform 이 만든 ConfigMap)
+            - configMapRef: {name: aws-endpoints}
+          env:
+            - {name: API_PORT, value: "3000"}
+            - {name: LOG_LEVEL, value: info}
+            - {name: AWS_REGION, value: ap-northeast-2}
+            - {name: WEB_ORIGINS, value: "https://carenote-ai.cloud,https://admin.carenote-ai.cloud"}
+            - {name: ADMIN_WEB_BASE_URL, value: "https://admin.carenote-ai.cloud"}
+            - {name: NODE_EXTRA_CA_CERTS, value: /etc/rds-ca/rds-ca.pem}
+            - name: DB_URL
+              valueFrom: {secretKeyRef: {name: app-db, key: DB_URL}}
+            - name: AUTH_JWT_SECRET
+              valueFrom: {secretKeyRef: {name: auth-jwt, key: AUTH_JWT_SECRET}}
+            - name: REDIS_URL
+              valueFrom: {secretKeyRef: {name: redis-auth, key: REDIS_URL}}
+          ports:
+            - name: http
+              containerPort: 3000
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: rds-ca, mountPath: /etc/rds-ca, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: rds-ca, configMap: {name: rds-ca}}
+        - {name: tmp, emptyDir: {}}

@@ -1,0 +1,32 @@
+# fe 와 같은 ALB(group.name=ai-care). 두 호스트의 /api 를 api 로. group.order 기본 0 이라 fe 의 / 규칙(100)보다 먼저 검사됨
+# /api/v1/realtime(WebSocket)도 같은 규칙으로 감
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: api
+  namespace: app
+  annotations:
+    alb.ingress.kubernetes.io/group.name: ai-care
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/healthcheck-path: /health
+spec:
+  ingressClassName: alb
+  rules:
+    - host: carenote-ai.cloud
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service: {name: api, port: {name: http}}
+    - host: admin.carenote-ai.cloud
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service: {name: api, port: {name: http}}

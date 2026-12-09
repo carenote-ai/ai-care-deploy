@@ -46,6 +46,7 @@ spec:
           # CREATE DATABASE ... OWNER 는 PG16+ 에서 마스터가 그 역할로 SET ROLE 할 수 있어야 해서 쓰지 않고,
           # 마스터 소유 DB 에 grafana 가 쓸 권한(CONNECT, public 스키마 USAGE·CREATE)을 줌
           # app: aicare DB 에서 마이그레이션이 표를 만들고(public 스키마 CREATE) 앱이 읽고 씀. 만든 표는 app 소유
+          # DB 의 CREATE 는 마이그레이션 실행기가 적용 기록용 스키마 migrations 를 만들 때 필요(CREATE SCHEMA IF NOT EXISTS 도 권한부터 확인)
           args:
             - |
               set -eu
@@ -58,7 +59,7 @@ spec:
               CREATE EXTENSION IF NOT EXISTS vector;
               SELECT 'CREATE ROLE app LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'app')\gexec
               ALTER ROLE app WITH LOGIN PASSWORD :'app_pw';
-              GRANT CONNECT, TEMPORARY ON DATABASE aicare TO app;
+              GRANT CONNECT, TEMPORARY, CREATE ON DATABASE aicare TO app;
               GRANT USAGE, CREATE ON SCHEMA public TO app;
               \c grafana
               GRANT USAGE, CREATE ON SCHEMA public TO grafana;
