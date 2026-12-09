@@ -12,8 +12,10 @@ configMapGenerator:
     namespace: llm
     files:
       - config.yaml
-# 비루트 이미지(사용자 65534). LTS 1.108.28, 태그가 바뀌어도 같은 이미지를 받도록 digest 고정
+# 비루트 이미지(사용자 65534). LTS 1.108.28, digest 고정
+# ghcr.io/berriai/litellm-non_root:v1.108.28 을 ECR 에 그대로 복사함(digest 같음, 12/9). 아침 원복이 외부 저장소에 묶이지 않음
+# 버전을 올릴 때: docker buildx imagetools create --tag <ECR>/ai-care/litellm:<새 태그> ghcr.io/berriai/litellm-non_root@<digest> 뒤 여기 digest 변경
 images:
   - name: litellm
-    newName: ghcr.io/berriai/litellm-non_root
+    newName: 944296702922.dkr.ecr.ap-northeast-2.amazonaws.com/ai-care/litellm
     digest: sha256:4b061e03736260065c8ce34e0652f8f8c3459a23a66c63fe5070ed5fbf2780fa
