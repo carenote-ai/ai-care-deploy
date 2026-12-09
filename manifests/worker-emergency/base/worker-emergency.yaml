@@ -1,4 +1,5 @@
 # 긴급 워커(backend/worker, WORKER_QUEUES=emergency). 긴급 큐만 받고 보냄(IAM 역할 worker-emergency 와 같은 범위)
+# DB_URL·AUTH_JWT_SECRET·REDIS_URL Secret 은 api·redis 앱이 만든 것을 이름으로 읽음(앱 순서는 apps/services/worker-emergency.yaml)
 # 보고서 큐(정기 워커 worker-regular)는 이번에 띄우지 않음(SPEC-apps 결정 2). 그래서 S3_BUCKET·SQS_REPORT_QUEUE_URL 을 넣지 않음
 apiVersion: v1
 kind: ServiceAccount
@@ -14,7 +15,6 @@ metadata:
   labels:
     app: worker-emergency
   annotations:
-    argocd.argoproj.io/sync-wave: "1"   # 마이그레이션 Job(wave 0) 성공 뒤
 spec:
   replicas: 1
   selector:
@@ -73,5 +73,5 @@ spec:
             - {name: rds-ca, mountPath: /etc/rds-ca, readOnly: true}
             - {name: tmp, mountPath: /tmp}
       volumes:
-        - {name: rds-ca, configMap: {name: rds-ca}}
+        - {name: rds-ca, configMap: {name: rds-ca-worker}}
         - {name: tmp, emptyDir: {}}

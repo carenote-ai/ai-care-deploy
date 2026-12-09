@@ -5,3 +5,4 @@ resources:
   - fe.yaml
   - redis.yaml
   - api.yaml
+  - worker-emergency.yaml
