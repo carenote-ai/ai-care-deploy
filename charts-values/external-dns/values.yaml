@@ -8,6 +8,10 @@ domainFilters:
 policy: upsert-only   # 만들고 고치기만, 지우지 않음
 registry: txt
 txtOwnerId: ai-care
+# 소유 TXT 이름 접두사. 기본(없음)은 이름 첫 라벨 앞에 a- 를 붙여 apex 가 a-carenote-ai.cloud(영역 밖)가 되어
+# apex 소유 TXT 가 만들어지지 않고, 소유 표시가 없어 다음 날 새 ALB 로 고치지 못함(12/9). 점으로 끝나는 접두사면
+# xdns-a.carenote-ai.cloud, xdns-a.admin.carenote-ai.cloud 처럼 영역 안에 만들어짐(v0.24.0 registry/mapper ToTXTName)
+txtPrefix: "xdns-%{record_type}."
 extraArgs:
   - --zone-id-filter=Z0921565S07Z8CSW73RL   # 차트에 전용 키가 없어 인자로 전달
 env:
