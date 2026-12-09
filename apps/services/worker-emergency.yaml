@@ -1,0 +1,27 @@
+# worker-emergency: 이 저장소의 manifests/worker-emergency/base 를 그대로 적용(긴급 워커)
+# api 앱과 나눈 이유: 워커 이미지만 바뀔 때 api 재배포·마이그레이션 Job 이 같이 돌지 않게(12/9)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: worker-emergency
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"   # api(Secret·마이그레이션) 다음. 앱 health 를 기다리지는 않아 Pod 가 먼저 뜨면 Secret·표가 생길 때까지 재시작
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/carenote-ai/ai-care-deploy.git
+    targetRevision: main
+    path: manifests/worker-emergency/base
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: app
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false   # 네임스페이스는 namespaces 앱이 만듦
+      - ServerSideApply=true

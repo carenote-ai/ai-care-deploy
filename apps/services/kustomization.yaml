@@ -5,3 +5,5 @@ resources:
   - fe.yaml
   - redis.yaml
   - api.yaml
+  - worker-emergency.yaml
+  - dlq-handler.yaml

@@ -1,0 +1,77 @@
+# 긴급 워커(backend/worker, WORKER_QUEUES=emergency). 긴급 큐만 받고 보냄(IAM 역할 worker-emergency 와 같은 범위)
+# DB_URL·AUTH_JWT_SECRET·REDIS_URL Secret 은 api·redis 앱이 만든 것을 이름으로 읽음(앱 순서는 apps/services/worker-emergency.yaml)
+# 보고서 큐(정기 워커 worker-regular)는 이번에 띄우지 않음(SPEC-apps 결정 2). 그래서 S3_BUCKET·SQS_REPORT_QUEUE_URL 을 넣지 않음
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: worker-emergency   # Pod Identity 연결(app/worker-emergency)은 tf-ephemeral 에 있음
+  namespace: app
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-emergency
+  namespace: app
+  labels:
+    app: worker-emergency
+  annotations:
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker-emergency
+  template:
+    metadata:
+      labels:
+        app: worker-emergency
+    spec:
+      serviceAccountName: worker-emergency
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000   # 이미지의 node 사용자
+        runAsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: worker
+          image: worker
+          env:
+            - {name: WORKER_QUEUES, value: emergency}
+            - {name: WORKER_PORT, value: "3001"}
+            - {name: LOG_LEVEL, value: info}
+            - {name: AWS_REGION, value: ap-northeast-2}
+            - {name: PUSH_PROVIDER, value: fake}   # FCM 키가 들어오기 전까지 기록 발송기
+            - {name: ADMIN_WEB_BASE_URL, value: "https://admin.carenote-ai.cloud"}   # 119 접수 기록의 관리자 화면 주소
+            - {name: FIELD_ENCRYPTION_KMS_KEY_ID, value: alias/ai-care-service}
+            - {name: NODE_EXTRA_CA_CERTS, value: /etc/rds-ca/rds-ca.pem}
+            # envFrom 대신 키를 골라 읽음(S3_BUCKET 이 들어가면 보고서 처리가 켜지려 함)
+            - name: SQS_EMERGENCY_QUEUE_URL
+              valueFrom: {configMapKeyRef: {name: aws-endpoints, key: SQS_EMERGENCY_QUEUE_URL}}
+            - name: DB_URL
+              valueFrom: {secretKeyRef: {name: app-db, key: DB_URL}}
+            - name: AUTH_JWT_SECRET
+              valueFrom: {secretKeyRef: {name: auth-jwt, key: AUTH_JWT_SECRET}}
+            - name: REDIS_URL
+              valueFrom: {secretKeyRef: {name: redis-auth, key: REDIS_URL}}
+          ports:
+            - name: http
+              containerPort: 3001
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: rds-ca, mountPath: /etc/rds-ca, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: rds-ca, configMap: {name: rds-ca-worker}}
+        - {name: tmp, emptyDir: {}}
