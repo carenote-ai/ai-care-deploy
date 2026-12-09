@@ -4,3 +4,4 @@ resources:
   - hello.yaml
   - fe.yaml
   - redis.yaml
+  - api.yaml
