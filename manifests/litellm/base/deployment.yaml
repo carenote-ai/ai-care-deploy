@@ -20,11 +20,13 @@ spec:
     spec:
       serviceAccountName: litellm
       # app 노드 2대에 1개씩. GPU 노드(taint)는 세지 않음(Honor) — 안 그러면 GPU 노드를 켰을 때 0개인 노드로 잡혀 롤아웃이 막힘
+      # matchLabelKeys: 같은 버전(ReplicaSet) Pod 끼리만 셈. 없으면 롤아웃 중 지워질 예전 Pod 까지 세어 둘이 한 노드에 모임(12/9 ECR 전환 때 발생)
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: DoNotSchedule
           nodeTaintsPolicy: Honor
+          matchLabelKeys: [pod-template-hash]
           labelSelector:
             matchLabels:
               app: litellm
