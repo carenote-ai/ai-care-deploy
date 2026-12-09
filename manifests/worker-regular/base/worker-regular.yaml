@@ -1,0 +1,83 @@
+# 정기 워커(backend/worker, WORKER_QUEUES=report). 보고서 큐만 받고 지움(IAM 역할 worker-regular 와 같은 범위, 보내지 않음)
+# 문서 추출(DOCUMENT_EXTRACT)·일일 보고서(REPORT_GENERATE)를 LiteLLM report 로 처리(SPEC-llm)
+# DB_URL·REDIS_URL·DISCORD_OPS_WEBHOOK_URL Secret 은 api 앱이 만든 것을 이름으로 읽음(앱 순서는 apps/services/worker-regular.yaml)
+# replicas 는 KEDA(scaled-object.yaml)가 정하므로 쓰지 않음
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: worker-regular   # Pod Identity 연결(app/worker-regular)은 tf-ephemeral 에 있음
+  namespace: app
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-regular
+  namespace: app
+  labels:
+    app: worker-regular
+spec:
+  selector:
+    matchLabels:
+      app: worker-regular
+  template:
+    metadata:
+      labels:
+        app: worker-regular
+    spec:
+      serviceAccountName: worker-regular
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000   # 이미지의 node 사용자
+        runAsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: worker
+          image: worker
+          env:
+            - {name: WORKER_QUEUES, value: report}   # S3_BUCKET 이 없으면 켜지지 않음(required)
+            - {name: WORKER_PORT, value: "3001"}
+            - {name: LOG_LEVEL, value: info}
+            - {name: AWS_REGION, value: ap-northeast-2}
+            - {name: FIELD_ENCRYPTION_KMS_KEY_ID, value: alias/ai-care-service}
+            - {name: NODE_EXTRA_CA_CERTS, value: /etc/rds-ca/rds-ca.pem}
+            # envFrom 대신 키를 골라 읽음(긴급 큐 주소는 넣지 않음)
+            - name: S3_BUCKET
+              valueFrom: {configMapKeyRef: {name: aws-endpoints, key: S3_BUCKET}}
+            - name: SQS_REPORT_QUEUE_URL
+              valueFrom: {configMapKeyRef: {name: aws-endpoints, key: SQS_REPORT_QUEUE_URL}}
+            # LLM: LiteLLM 만 부름. 앱은 별칭 report 만 알고 실제 모델은 LiteLLM 설정에서 정함
+            - {name: LLM_PROVIDER, value: litellm}
+            - {name: LLM_BASE_URL, value: "http://litellm.llm.svc.cluster.local:4000/v1"}
+            - {name: LLM_MODEL, value: report}
+            - name: LLM_API_KEY
+              valueFrom: {secretKeyRef: {name: litellm-worker, key: LLM_API_KEY}}
+            - name: DB_URL
+              valueFrom: {secretKeyRef: {name: app-db, key: DB_URL}}
+            - name: REDIS_URL
+              valueFrom: {secretKeyRef: {name: redis-auth, key: REDIS_URL}}
+            - {name: OPS_ALERT_PROVIDER, value: discord}
+            - name: DISCORD_OPS_WEBHOOK_URL
+              valueFrom: {secretKeyRef: {name: discord-ops, key: DISCORD_OPS_WEBHOOK_URL}}
+          ports:
+            - name: http
+              containerPort: 3001
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 768Mi}   # PDF 를 메모리에서 읽음. 긴급 워커(512Mi)보다 여유
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: rds-ca, mountPath: /etc/rds-ca, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: rds-ca, configMap: {name: rds-ca-regular}}
+        - {name: tmp, emptyDir: {}}

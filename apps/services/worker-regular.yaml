@@ -1,0 +1,27 @@
+# worker-regular: 이 저장소의 manifests/worker-regular/base 를 그대로 적용(정기 워커, SPEC-llm)
+# litellm(wave 4) 다음. LiteLLM 이 늦게 떠도 워커는 켜지고, 그동안 호출은 실패해 재시도됨
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: worker-regular
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"   # api(Secret·마이그레이션) 다음. 앱 health 를 기다리지는 않아 Pod 가 먼저 뜨면 Secret·표가 생길 때까지 재시작
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/carenote-ai/ai-care-deploy.git
+    targetRevision: main
+    path: manifests/worker-regular/base
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: app
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false   # 네임스페이스는 namespaces 앱이 만듦
+      - ServerSideApply=true

@@ -7,4 +7,5 @@ resources:
   - api.yaml
   - litellm.yaml
   - worker-emergency.yaml
+  - worker-regular.yaml
   - dlq-handler.yaml
