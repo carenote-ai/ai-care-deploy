@@ -21,4 +21,4 @@ configMapGenerator:
 images:
   - name: api
     newName: 944296702922.dkr.ecr.ap-northeast-2.amazonaws.com/ai-care/api
-    newTag: "2007214303e7"
+    newTag: "d06157bb5092"
