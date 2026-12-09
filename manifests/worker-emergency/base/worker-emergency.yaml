@@ -1,5 +1,5 @@
 # 긴급 워커(backend/worker, WORKER_QUEUES=emergency). 긴급 큐만 받고 보냄(IAM 역할 worker-emergency 와 같은 범위)
-# DB_URL·AUTH_JWT_SECRET·REDIS_URL·DISCORD_OPS_WEBHOOK_URL Secret 은 api·redis 앱이 만든 것을 이름으로 읽음(앱 순서는 apps/services/worker-emergency.yaml)
+# DB_URL·AUTH_JWT_SECRET·REDIS_URL·DISCORD_*_WEBHOOK_URL Secret 은 api·redis 앱이 만든 것을 이름으로 읽음(앱 순서는 apps/services/worker-emergency.yaml)
 # 보고서 큐(정기 워커 worker-regular)는 이번에 띄우지 않음(SPEC-apps 결정 2). 그래서 S3_BUCKET·SQS_REPORT_QUEUE_URL 을 넣지 않음
 apiVersion: v1
 kind: ServiceAccount
@@ -55,6 +55,9 @@ spec:
             - {name: OPS_ALERT_PROVIDER, value: discord}
             - name: DISCORD_OPS_WEBHOOK_URL
               valueFrom: {secretKeyRef: {name: discord-ops, key: DISCORD_OPS_WEBHOOK_URL}}
+            - {name: MOCK_119_PROVIDER, value: discord}
+            - name: DISCORD_119_WEBHOOK_URL
+              valueFrom: {secretKeyRef: {name: discord-mock119, key: DISCORD_119_WEBHOOK_URL}}
           ports:
             - name: http
               containerPort: 3001
