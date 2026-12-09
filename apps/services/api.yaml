@@ -21,6 +21,10 @@ spec:
     automated:
       prune: true
       selfHeal: true
+    # 마이그레이션 Job 이 db-init(권한·계정)보다 먼저 돌아 실패해도 다시 동기화(아침 원복 때 순서가 보장되지 않음, 12/9)
+    retry:
+      limit: 10
+      backoff: {duration: 30s, factor: 2, maxDuration: 5m}
     syncOptions:
       - CreateNamespace=false   # 네임스페이스는 namespaces 앱이 만듦
       - ServerSideApply=true

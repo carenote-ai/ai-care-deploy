@@ -50,20 +50,7 @@ spec:
           args:
             - |
               set -eu
-              psql -v ON_ERROR_STOP=1 -v grafana_pw="$GRAFANA_DB_PASSWORD" -v app_pw="$APP_DB_PASSWORD" <<'SQL'
-              SELECT 'CREATE ROLE grafana LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'grafana')\gexec
-              ALTER ROLE grafana WITH LOGIN PASSWORD :'grafana_pw';
-              SELECT 'CREATE DATABASE grafana' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'grafana')\gexec
-              REVOKE CONNECT ON DATABASE grafana FROM PUBLIC;
-              GRANT CONNECT, TEMPORARY ON DATABASE grafana TO grafana;
-              CREATE EXTENSION IF NOT EXISTS vector;
-              SELECT 'CREATE ROLE app LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'app')\gexec
-              ALTER ROLE app WITH LOGIN PASSWORD :'app_pw';
-              GRANT CONNECT, TEMPORARY, CREATE ON DATABASE aicare TO app;
-              GRANT USAGE, CREATE ON SCHEMA public TO app;
-              \c grafana
-              GRANT USAGE, CREATE ON SCHEMA public TO grafana;
-              SQL
+              psql -v ON_ERROR_STOP=1 -v grafana_pw="$GRAFANA_DB_PASSWORD" -v app_pw="$APP_DB_PASSWORD" -f /sql/init.sql
               echo "db-init 완료"
           resources:
             requests: {cpu: 50m, memory: 64Mi}
@@ -71,3 +58,7 @@ spec:
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: sql, mountPath: /sql, readOnly: true}
+      volumes:
+        - {name: sql, configMap: {name: db-init-sql}}

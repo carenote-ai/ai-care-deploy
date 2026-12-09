@@ -3,3 +3,13 @@ kind: Kustomization
 resources:
   - external-secrets.yaml
   - job.yaml
+# SQL 을 ConfigMap 으로 둠. Job 은 Sync 훅이라 ArgoCD 가 비교하지 않아 Job 만 바뀌면 자동 동기화가 안 됨(12/9).
+# SQL 이 바뀌면 이름 해시가 바뀌고, ConfigMap 은 일반 리소스라 차이로 잡혀 동기화와 훅 Job 이 다시 돎
+configMapGenerator:
+  - name: db-init-sql
+    namespace: platform
+    files:
+      - init.sql
+    options:
+      annotations:
+        argocd.argoproj.io/sync-wave: "-1"   # Job(wave 0)보다 먼저
