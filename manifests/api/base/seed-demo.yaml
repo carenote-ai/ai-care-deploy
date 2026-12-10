@@ -1,0 +1,64 @@
+# 운영 시연 계정·데이터(PR #411). 손으로만 실행: kubectl -n app create job --from=cronjob/api-seed-demo <이름>
+# 다시 실행해도 행은 늘지 않고 TEST-* 비밀번호만 시크릿 값으로 맞춤(그 계정 세션 끊김)
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: seed-accounts
+  namespace: app
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  refreshInterval: 1h
+  secretStoreRef: {kind: ClusterSecretStore, name: aws-secrets-manager}
+  target: {name: seed-accounts}
+  dataFrom:
+    - extract: {key: ai-care/seed/accounts}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: api-seed-demo
+  namespace: app
+spec:
+  suspend: true                # 스스로 돌지 않음
+  schedule: "0 0 1 1 *"        # 형식상 필요. suspend라 쓰이지 않음
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0           # 실패하면 다시 돌리지 않고 로그를 봄(한 트랜잭션이라 실패 시 전부 되돌림)
+      activeDeadlineSeconds: 600
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          restartPolicy: Never
+          serviceAccountName: api   # KMS Encrypt 권한(Pod Identity). api Deployment와 같음
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: seed
+              image: api
+              command: ["node", "dist/db/seed-demo.js"]
+              envFrom:
+                - secretRef: {name: seed-accounts}
+              env:
+                - name: DB_URL
+                  valueFrom: {secretKeyRef: {name: app-db, key: DB_URL}}
+                - {name: FIELD_ENCRYPTION_KMS_KEY_ID, value: alias/ai-care-service}
+                - {name: AWS_REGION, value: ap-northeast-2}
+                - {name: NODE_EXTRA_CA_CERTS, value: /etc/rds-ca/rds-ca.pem}
+              resources:
+                requests: {cpu: 50m, memory: 128Mi}
+                limits: {memory: 256Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              volumeMounts:
+                - {name: rds-ca, mountPath: /etc/rds-ca, readOnly: true}
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - {name: rds-ca, configMap: {name: rds-ca}}
+            - {name: tmp, emptyDir: {}}
