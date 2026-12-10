@@ -49,6 +49,8 @@ spec:
             - name: DISCORD_OPS_WEBHOOK_URL
               valueFrom: {secretKeyRef: {name: discord-ops, key: DISCORD_OPS_WEBHOOK_URL}}
             - {name: MOCK_119_PROVIDER, value: discord}
+            # 관리자 모의 낙상(#415). 시험·중간발표 시연 동안만 켬, 끝나면 이 두 줄을 지움. 정확히 "true" 일 때만 켜짐(따옴표 필수)
+            - {name: MOCK_FALL_ENABLED, value: "true"}
             - name: DISCORD_119_WEBHOOK_URL
               valueFrom: {secretKeyRef: {name: discord-mock119, key: DISCORD_119_WEBHOOK_URL}}
           ports:
