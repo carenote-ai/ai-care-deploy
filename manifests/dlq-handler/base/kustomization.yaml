@@ -12,4 +12,4 @@ configMapGenerator:
 images:
   - name: dlq-handler
     newName: 944296702922.dkr.ecr.ap-northeast-2.amazonaws.com/ai-care/dlq-handler
-    newTag: "231df027b0d2"
+    newTag: "a566e622bc61"
