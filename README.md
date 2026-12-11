@@ -1,7 +1,7 @@
 # ai-care-deploy
 
 Kubernetes 배포 설정(ArgoCD가 읽는 저장소). 설계 근거는 ai-care-service 의 `infra/SPEC-gitops.md`입니다.
-이 저장소는 1단계(phase 1: platform + hello)까지 들어 있습니다. 모니터링·서비스·Tempo·LiveKit·vLLM은 아직 없습니다.
+ALB·인증서·DNS 확인용이던 `hello` 앱은 12/11에 지웠습니다(fe·api·Grafana·ArgoCD가 같은 경로를 씀).
 
 **비밀값(비밀번호, 키, 토큰)은 이 저장소에 절대 넣지 않습니다.** 비밀은 Secrets Manager에 두고 ESO(ExternalSecret)로만 가져옵니다.
 계정 ID, VPC ID, 인증서 ARN은 비밀이 아니어서 적습니다.
@@ -10,13 +10,12 @@ Kubernetes 배포 설정(ArgoCD가 읽는 저장소). 설계 근거는 ai-care-s
 
 ```
 root/eks/kustomization.yaml      # 루트 앱이 읽는 곳(EKS): apps/ 전체
-root/kind/kustomization.yaml     # kind 시험용: AWS 연동 앱 4개와 cert-manager 를 빼고, hello 는 Ingress 없는 변형
+root/kind/kustomization.yaml     # kind 시험용: AWS 연동 앱 4개와 cert-manager 를 뺌
 apps/<묶음>/*.yaml               # ArgoCD Application 1개 = 파일 1개 (+ 묶음별 kustomization.yaml)
 charts-values/<앱>/values.yaml   # 외부 Helm 차트 값 (차트 버전은 Application 에 고정)
 manifests/                       # 차트가 아닌 우리 YAML
   namespaces/                    # 네임스페이스 6개 + LimitRange (argocd 제외)
   cluster-secret-store/          # ESO ClusterSecretStore, ArgoCD admin 비밀번호 ExternalSecret
-  hello/{base,kind}/             # 확인용 앱 (kind 는 Ingress 제거)
 kind/cluster.yaml                # kind 클러스터 (control-plane 1 + worker 1, K8s 1.36)
 ```
 
@@ -30,7 +29,6 @@ kind/cluster.yaml                # kind 클러스터 (control-plane 1 + worker 1
 | -1 | namespaces |
 | 0 | cert-manager, external-secrets |
 | 1 | aws-load-balancer-controller, cluster-secret-store, external-dns, metrics-server, keda |
-| 4 | hello |
 
 (wave 2 모니터링, wave 3 redis·litellm 은 이후 단계)
 
@@ -49,7 +47,7 @@ helm template <앱> <repo/chart> --version <버전> -n platform -f charts-values
   | kubeconform -kubernetes-version 1.36.0 -strict -ignore-missing-schemas -summary
 
 # kustomize
-for d in root/eks root/kind manifests/hello/base manifests/hello/kind manifests/namespaces manifests/cluster-secret-store; do
+for d in root/eks root/kind manifests/namespaces manifests/cluster-secret-store; do
   kubectl kustomize $d | kubeconform -kubernetes-version 1.36.0 -strict -ignore-missing-schemas -summary
 done
 
@@ -62,7 +60,7 @@ kind create cluster --config kind/cluster.yaml
 
 ## 밤 삭제 순서 (ALB 찌꺼기 방지)
 
-1. Ingress 를 가진 앱(`hello`, 이후 `services`, Grafana 가 든 `kube-prometheus-stack`)을 먼저 지웁니다.
+1. Ingress 를 가진 앱(`services`, Grafana 가 든 `kube-prometheus-stack`)을 먼저 지웁니다.
 2. **ALB·대상 그룹이 사라졌는지 확인합니다.** LB Controller 가 살아 있어야 ALB 가 지워집니다.
 3. 루트 앱을 지웁니다(모든 앱에 `resources-finalizer.argocd.argoproj.io` 가 있어 하위 리소스도 지워짐).
 4. `terraform destroy`(ephemeral).
