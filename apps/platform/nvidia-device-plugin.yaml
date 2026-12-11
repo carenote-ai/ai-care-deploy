@@ -1,0 +1,34 @@
+# nvidia-device-plugin: gpu 노드의 GPU를 nvidia.com/gpu 자원으로 알림(SPEC-llm B단계). AL2023 NVIDIA AMI에는 드라이버만 있고 이 플러그인은 없음
+# Helm 차트(외부) + 이 저장소의 charts-values/nvidia-device-plugin/values.yaml (multi-source)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: nvidia-device-plugin
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://nvidia.github.io/k8s-device-plugin
+      chart: nvidia-device-plugin
+      targetRevision: 0.20.2   # 버전 고정. 올릴 때만 PR로 바꿈
+      helm:
+        releaseName: nvidia-device-plugin
+        valueFiles:
+          - $values/charts-values/nvidia-device-plugin/values.yaml
+    - repoURL: https://github.com/carenote-ai/ai-care-deploy.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: platform
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false   # 네임스페이스는 namespaces 앱이 만듦
+      - ServerSideApply=true

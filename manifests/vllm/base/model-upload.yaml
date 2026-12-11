@@ -1,0 +1,78 @@
+# 가중치 업로드(한 번만): Hugging Face → S3 models 버킷. 평소 멈춰 있음(suspend)
+# 실행: (사람) gpu 노드 1대 → kubectl -n llm create job --from=cronjob/model-upload model-upload-1
+# gpu 노드에서 도는 이유: app 노드 디스크(20GB)로는 19GB 가중치를 받아 둘 수 없음. GPU 자체는 쓰지 않음
+# 모델 판(revision)을 고정해 같은 파일만 받음. 바꿀 때 이 값과 SPEC-llm 을 함께 고침
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: model-upload
+  namespace: llm
+spec:
+  suspend: true
+  schedule: "0 0 1 1 *"
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          serviceAccountName: model-upload
+          restartPolicy: Never
+          nodeSelector:
+            workload: gpu
+          tolerations:
+            - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 2000
+            runAsGroup: 0
+            seccompProfile: {type: RuntimeDefault}
+          initContainers:
+            # vllm 이미지에 들어 있는 huggingface_hub 로 받음(이미지를 하나 더 두지 않음)
+            - name: download
+              image: vllm
+              command: ["python3", "-c"]
+              args:
+                - |
+                  from huggingface_hub import snapshot_download
+                  snapshot_download("Qwen/Qwen3.5-9B", revision="c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+                                    local_dir="/w/Qwen/Qwen3.5-9B")
+              env:
+                - {name: HOME, value: /tmp}
+                - {name: HF_HOME, value: /tmp/hf}
+              resources:
+                requests: {cpu: "1", memory: 1Gi}
+                limits: {memory: 2Gi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              volumeMounts:
+                - {name: w, mountPath: /w}
+                - {name: tmp, mountPath: /tmp}
+          containers:
+            - name: upload
+              image: aws-cli
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  acct=$(aws sts get-caller-identity --query Account --output text)
+                  aws s3 sync --only-show-errors --exclude "*.cache/*" /w/Qwen/ "s3://ai-care-models-$acct/Qwen/"
+                  aws s3 ls --recursive --summarize "s3://ai-care-models-$acct/Qwen/" | tail -2
+              env:
+                - {name: AWS_REGION, value: ap-northeast-2}
+                - {name: HOME, value: /tmp}
+              resources:
+                requests: {cpu: 500m, memory: 512Mi}
+                limits: {memory: 1Gi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              volumeMounts:
+                - {name: w, mountPath: /w, readOnly: true}
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - {name: w, emptyDir: {sizeLimit: 30Gi}}
+            - {name: tmp, emptyDir: {sizeLimit: 1Gi}}

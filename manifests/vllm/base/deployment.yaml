@@ -1,0 +1,101 @@
+# vLLM(OpenAI 형식 서버) + Qwen3.5 9B(SPEC-llm 결정 7). gpu 노드(g5.xlarge, A10G 24GB, 호스트 16GB) 1대 전용
+# 켜기: (사람) gpu 노드 그룹 1대 → kubectl -n llm scale deploy vllm --replicas=1. 끄기는 반대 순서. 잊어도 밤 삭제로 꺼짐
+# 가중치: 시작 때 S3 models 버킷(게이트웨이 엔드포인트)에서 받음. 버킷 이름에 계정 ID가 들어가 실행 중에 만듦
+# 버킷에 가중치를 올리는 것은 model-upload.yaml(멈춘 CronJob, 한 번만)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm
+  namespace: llm
+  labels:
+    app: vllm
+spec:
+  replicas: 0
+  strategy:
+    type: Recreate   # GPU 1장이라 새 Pod 가 옛 Pod 와 함께 뜰 수 없음
+  selector:
+    matchLabels:
+      app: vllm
+  template:
+    metadata:
+      labels:
+        app: vllm
+    spec:
+      serviceAccountName: vllm
+      nodeSelector:
+        workload: gpu
+      tolerations:
+        - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 2000   # 이미지에 있는 vllm 사용자
+        runAsGroup: 0
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: fetch-weights
+          image: aws-cli
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              acct=$(aws sts get-caller-identity --query Account --output text)
+              aws s3 sync --only-show-errors "s3://ai-care-models-$acct/Qwen/Qwen3.5-9B/" /models/Qwen3.5-9B/
+              du -sh /models/Qwen3.5-9B
+          env:
+            - {name: AWS_REGION, value: ap-northeast-2}
+            - {name: HOME, value: /tmp}
+          resources:
+            requests: {cpu: 500m, memory: 512Mi}
+            limits: {memory: 1Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: models, mountPath: /models}
+            - {name: tmp, mountPath: /tmp}
+      containers:
+        - name: vllm
+          image: vllm
+          command: ["vllm", "serve"]
+          args:
+            - /models/Qwen3.5-9B
+            - --served-model-name=qwen3.5-9b
+            - --port=8000
+            - --max-model-len=8192          # 결정 7: 메모리가 빠듯해 작게 시작
+            - --language-model-only         # 이미지 입력을 쓰지 않아 비전 인코더를 올리지 않음
+            - --gpu-memory-utilization=0.9
+          env:
+            - {name: HOME, value: /tmp/home}   # 캐시(torch compile·triton)가 쓰는 곳. 루트 파일 시스템은 읽기 전용
+            - {name: HF_HUB_OFFLINE, value: "1"}   # 가중치는 S3에서 받은 것만 씀
+            - {name: VLLM_NO_USAGE_STATS, value: "1"}
+          ports:
+            - name: http
+              containerPort: 8000
+          # 가중치 로딩·컴파일이 수 분 걸림. 최대 20분(SPEC-llm 구성)
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            failureThreshold: 120
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 20
+            failureThreshold: 6
+          resources:
+            requests: {cpu: "3", memory: 10Gi, nvidia.com/gpu: 1}
+            limits: {memory: 14Gi, nvidia.com/gpu: 1}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: models, mountPath: /models, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+            - {name: shm, mountPath: /dev/shm}
+      volumes:
+        - {name: models, emptyDir: {sizeLimit: 30Gi}}
+        - {name: tmp, emptyDir: {sizeLimit: 10Gi}}
+        - {name: shm, emptyDir: {medium: Memory, sizeLimit: 2Gi}}

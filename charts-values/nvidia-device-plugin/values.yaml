@@ -1,0 +1,11 @@
+# gpu 노드(라벨 workload=gpu)에만. 차트 기본 affinity는 NFD/GFD 라벨을 요구하는데 우리 노드에는 없어 바꿈
+# GPU가 0대면 DaemonSet도 0개라 앱은 Healthy(아침 원복 대기에 걸리지 않음)
+affinity:
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - {key: workload, operator: In, values: ["gpu"]}
+resources:
+  requests: {cpu: 10m, memory: 32Mi}
+  limits: {memory: 128Mi}

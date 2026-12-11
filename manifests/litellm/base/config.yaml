@@ -1,11 +1,21 @@
 # LiteLLM 모델 목록(SPEC-llm "모델 목록"). 앱은 report·embedding 이름만 앎. 바꾸면 ConfigMap 해시가 바뀌어 Pod 가 다시 뜸
 # Bedrock 자격 증명은 Pod Identity(llm/litellm → persistent iam.tf litellm 역할). 키를 여기 넣지 않음
 # report-fallback: report 가 실패하면 넘어감. 가상 키가 report-fallback 도 허용해야 넘어감(12/9 로컬 확인)
+# report 는 order 1(vLLM) → 2(Nova Lite) 순서. vLLM 이 꺼져 있으면 같은 요청 안에서 Nova Lite 로 넘어감(12/11 v1.108.28 로컬 확인)
 model_list:
+  - model_name: report
+    litellm_params:
+      model: openai/qwen3.5-9b
+      api_base: http://vllm.llm.svc.cluster.local:8000/v1
+      api_key: none   # vLLM 은 클러스터 안에서만 부르고 키를 두지 않음
+      # Qwen3.5 는 기본으로 생각 과정을 먼저 출력해 JSON 응답이 깨짐 → 끔(vLLM 에 chat_template_kwargs 로 전달됨, 로컬 확인)
+      extra_body: {chat_template_kwargs: {enable_thinking: false}}
+      order: 1
   - model_name: report
     litellm_params:
       model: bedrock/apac.amazon.nova-lite-v1:0
       aws_region_name: ap-northeast-2
+      order: 2
   - model_name: report-fallback
     litellm_params:
       model: bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0
@@ -14,7 +24,6 @@ model_list:
     litellm_params:
       model: bedrock/amazon.titan-embed-text-v2:0
       aws_region_name: ap-northeast-2
-# B단계: report 맨 앞에 vLLM(openai/<모델> @ http://vllm.llm.svc.cluster.local:8000/v1) 추가
 router_settings:
   fallbacks: [{"report": ["report-fallback"]}]
 litellm_settings:

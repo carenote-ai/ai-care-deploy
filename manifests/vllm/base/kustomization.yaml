@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - service-account.yaml
+  - deployment.yaml
+  - service.yaml
+  - model-upload.yaml
+# vllm/vllm-openai:v0.35.0 의 amd64 매니페스트만 ECR 에 복사해 v0.35.0-amd64 태그(인덱스를 복사하면 플랫폼별 매니페스트가
+# 태그 없음이라 수명 주기에 지워질 수 있음, LiteLLM 과 같은 이유). 단일 매니페스트를 복사하면 digest 가 원본과 같음
+# aws-cli 는 AWS 공식 공개 ECR 2.43.7 의 amd64 digest 고정
+images:
+  - name: vllm
+    newName: 944296702922.dkr.ecr.ap-northeast-2.amazonaws.com/ai-care/vllm
+    digest: sha256:2bc6605febd23ee04e059289f098f85346c403fb43c674df16279ed1aeb7d9ff
+  - name: aws-cli
+    newName: public.ecr.aws/aws-cli/aws-cli
+    digest: sha256:d0d11b429967af73a21ed2afddee8971b90bb87f395f3d1b1856cef428d42f24
