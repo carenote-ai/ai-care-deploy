@@ -1,0 +1,26 @@
+# ArgoCD 웹 화면. fe·api 와 같은 ALB(group.name=ai-care). ArgoCD 자체는 Terraform helm 이 설치하고 이 Ingress 만 여기서 관리
+# 허용 IP 밖의 요청은 이 규칙에 안 걸리고 ALB 기본 응답(404)을 받음. 공유기 외부 IP 가 바뀌면 conditions 의 values 를 고침
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: argocd-server
+  namespace: argocd
+  annotations:
+    alb.ingress.kubernetes.io/group.name: ai-care
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/healthcheck-path: /healthz
+    alb.ingress.kubernetes.io/conditions.argocd-server: '[{"field":"source-ip","sourceIpConfig":{"values":["58.235.174.52/32"]}}]'
+spec:
+  ingressClassName: alb
+  rules:
+    - host: argocd.carenote-ai.cloud
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: {name: argocd-server, port: {name: http}}
