@@ -1,0 +1,33 @@
+# vllm: GPU 위 보고서 모델(SPEC-llm B단계). LiteLLM report 1순위, 꺼져 있으면 Nova Lite로 넘어감
+# 평소 replicas 0. GPU를 켤 때 사람이 kubectl scale 로 1로 올림 → 그 값을 되돌리지 않게 replicas 차이는 무시
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: vllm
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/carenote-ai/ai-care-deploy.git
+    targetRevision: main
+    path: manifests/vllm/base
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: llm
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: vllm
+      jsonPointers: [/spec/replicas]
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false   # 네임스페이스는 namespaces 앱이 만듦
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true

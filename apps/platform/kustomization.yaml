@@ -11,3 +11,4 @@ resources:
   - external-dns.yaml
   - metrics-server.yaml
   - keda.yaml
+  - nvidia-device-plugin.yaml

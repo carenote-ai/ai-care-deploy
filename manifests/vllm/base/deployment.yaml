@@ -1,0 +1,145 @@
+# vLLM(OpenAI 형식 서버) + Qwen3.5 9B(SPEC-llm 결정 7). gpu 노드(g5.xlarge, A10G 24GB, 호스트 16GB) 1대 전용
+# 켜기: (사람) gpu 노드 그룹 1대 → kubectl -n llm scale deploy vllm --replicas=1. 끄기는 반대 순서. 잊어도 밤 삭제로 꺼짐
+# 가중치(initContainer 3개): S3 models 버킷 <모델>/<판>/_COMPLETE 가 있으면 S3(게이트웨이 엔드포인트)에서 받음.
+# 없으면 Hugging Face 에서 받아(처음 한 번, NAT 경유 약 19GB) S3 에 올리고 마지막에 _COMPLETE 를 올림.
+# _COMPLETE 를 마지막에 두는 이유: 올리다 끊기면 표시가 없어 다음 기동이 다시 받음(덜 올린 가중치를 쓰지 않음)
+# 버킷 이름에 계정 ID 가 들어가 실행 중에 만듦
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm
+  namespace: llm
+  labels:
+    app: vllm
+spec:
+  replicas: 0
+  strategy:
+    type: Recreate   # GPU 1장이라 새 Pod 가 옛 Pod 와 함께 뜰 수 없음
+  selector:
+    matchLabels:
+      app: vllm
+  template:
+    metadata:
+      labels:
+        app: vllm
+    spec:
+      serviceAccountName: vllm
+      nodeSelector:
+        workload: gpu
+      tolerations:
+        - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 2000   # 이미지에 있는 vllm 사용자
+        runAsGroup: 0
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: fetch-s3
+          image: aws-cli
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              p="s3://ai-care-models-$(aws sts get-caller-identity --query Account --output text)/$MODEL_ID/$MODEL_REVISION"
+              if aws s3 ls "$p/_COMPLETE" >/dev/null; then
+                aws s3 sync --only-show-errors "$p/" /models/w/ --exclude _COMPLETE
+                touch /models/.from-s3
+                echo "S3 에서 받음: $(du -sh /models/w | cut -f1)"
+              else
+                echo "S3 에 없음 → Hugging Face 에서 받아 올림"
+              fi
+          envFrom: [{configMapRef: {name: vllm-model}}]
+          env: &awsEnv
+            - {name: AWS_REGION, value: ap-northeast-2}
+            - {name: HOME, value: /tmp}
+          resources: &awsRes
+            requests: {cpu: 500m, memory: 512Mi}
+            limits: {memory: 1Gi}
+          securityContext: &secure
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts: &mounts
+            - {name: models, mountPath: /models}
+            - {name: tmp, mountPath: /tmp}
+        # vllm 이미지에 든 huggingface_hub 로 받음(이미지를 하나 더 두지 않음)
+        - name: fetch-hf
+          image: vllm
+          command: ["python3", "-c"]
+          args:
+            - |
+              import os
+              if os.path.exists("/models/.from-s3"):
+                  raise SystemExit(0)
+              from huggingface_hub import snapshot_download
+              snapshot_download(os.environ["MODEL_ID"], revision=os.environ["MODEL_REVISION"], local_dir="/models/w")
+          envFrom: [{configMapRef: {name: vllm-model}}]
+          env:
+            - {name: HOME, value: /tmp}
+            - {name: HF_HOME, value: /tmp/hf}
+          resources:
+            requests: {cpu: "1", memory: 1Gi}
+            limits: {memory: 2Gi}
+          securityContext: *secure
+          volumeMounts: *mounts
+        - name: seed-s3
+          image: aws-cli
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              [ -e /models/.from-s3 ] && exit 0
+              p="s3://ai-care-models-$(aws sts get-caller-identity --query Account --output text)/$MODEL_ID/$MODEL_REVISION"
+              aws s3 sync --only-show-errors /models/w/ "$p/" --exclude ".cache/*"
+              echo ok | aws s3 cp - "$p/_COMPLETE"
+              echo "S3 에 올림: $p"
+          envFrom: [{configMapRef: {name: vllm-model}}]
+          env: *awsEnv
+          resources: *awsRes
+          securityContext: *secure
+          volumeMounts: *mounts
+      containers:
+        - name: vllm
+          image: vllm
+          command: ["vllm", "serve"]
+          args:
+            - /models/w
+            - --served-model-name=qwen3.5-9b
+            - --port=8000
+            - --max-model-len=8192          # 결정 7: 메모리가 빠듯해 작게 시작
+            - --language-model-only         # 이미지 입력을 쓰지 않아 비전 인코더를 올리지 않음
+            - --gpu-memory-utilization=0.9
+          env:
+            - {name: HOME, value: /tmp/home}   # 캐시(torch compile·triton)가 쓰는 곳. 루트 파일 시스템은 읽기 전용
+            - {name: HF_HUB_OFFLINE, value: "1"}   # 가중치는 S3에서 받은 것만 씀
+            - {name: VLLM_NO_USAGE_STATS, value: "1"}
+          ports:
+            - name: http
+              containerPort: 8000
+          # 가중치 로딩·컴파일이 수 분 걸림. 최대 20분(SPEC-llm 구성)
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            failureThreshold: 120
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 20
+            failureThreshold: 6
+          resources:
+            requests: {cpu: "3", memory: 10Gi, nvidia.com/gpu: 1}
+            limits: {memory: 14Gi, nvidia.com/gpu: 1}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: models, mountPath: /models, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+            - {name: shm, mountPath: /dev/shm}
+      volumes:
+        - {name: models, emptyDir: {sizeLimit: 30Gi}}
+        - {name: tmp, emptyDir: {sizeLimit: 10Gi}}
+        - {name: shm, emptyDir: {medium: Memory, sizeLimit: 2Gi}}
