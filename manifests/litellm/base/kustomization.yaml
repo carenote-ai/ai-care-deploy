@@ -13,10 +13,9 @@ configMapGenerator:
     files:
       - config.yaml
 # 비루트 이미지(사용자 65534). LTS 1.108.28, amd64 단일 매니페스트 digest 고정
-# ghcr.io/berriai/litellm-non_root:v1.108.28 을 ECR 에 복사(12/9). 인덱스 digest 를 쓰면 안에 든 플랫폼별 매니페스트가
-# 태그 없음이라 수명 주기 규칙(태그 없는 것 1일 뒤 삭제)에 지워질 수 있음(#347과 같은 이유) → amd64 매니페스트에 태그 v1.108.28-amd64 를 붙이고 그 digest 를 씀
-# 버전을 올릴 때: 인덱스 복사 → amd64 매니페스트 digest 에 -amd64 태그(put-image) → 여기 digest 변경
+# ECR pull-through 캐시(ghcr/ 경로 → ghcr.io, persistent ecr.tf)로 받음. 캐시에 없으면 ECR 이 원본에서 가져옴(사람이 복사하지 않음, 12/11)
+# 버전을 올릴 때: ghcr.io/berriai/litellm-non_root:<태그> 의 amd64 매니페스트 digest 로 바꿈
 images:
   - name: litellm
-    newName: 944296702922.dkr.ecr.ap-northeast-2.amazonaws.com/ai-care/litellm
+    newName: 944296702922.dkr.ecr.ap-northeast-2.amazonaws.com/ghcr/berriai/litellm-non_root
     digest: sha256:ff400926b612909903df95b5b5ed75dd34e92b72ff0f66cbf7720432004470f9
