@@ -24,6 +24,7 @@ spec:
         app: vllm
     spec:
       serviceAccountName: vllm
+      enableServiceLinks: false   # 켜져 있으면 Service 이름(vllm) 때문에 VLLM_PORT=tcp://... 가 들어가 vLLM이 설정값으로 읽고 기동 실패
       nodeSelector:
         workload: gpu
       tolerations:
