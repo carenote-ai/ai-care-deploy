@@ -30,7 +30,7 @@ kind/cluster.yaml                # kind 클러스터 (control-plane 1 + worker 1
 | 0 | cert-manager, external-secrets |
 | 1 | aws-load-balancer-controller, cluster-secret-store, external-dns, metrics-server, keda |
 
-(wave 2 모니터링, wave 3 redis·litellm 은 이후 단계)
+(wave 2 argocd-ingress·모니터링, wave 3 redis·litellm 은 이후 단계)
 
 - wave 는 만드는 순서만 정합니다. 루트 앱은 하위 앱이 Healthy 가 될 때까지 기다리지 않습니다. 앞 앱이 준비돼야 하는 앱은 `syncPolicy.retry` 로 기다립니다(aws-load-balancer-controller 가 cert-manager 를 기다림).
 - LB Controller 웹훅 인증서는 cert-manager 가 발급합니다(`enableCertManager: true`). 차트 기본값(`genCA`)은 렌더링마다 CA 를 새로 만들어 ArgoCD 재렌더링 때 웹훅 `caBundle` 과 Secret 짝이 깨집니다(12/7, PR #3·#4).

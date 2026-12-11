@@ -9,6 +9,7 @@ resources:
   - cluster-secret-store.yaml
   - db-init.yaml
   - external-dns.yaml
+  - argocd-ingress.yaml
   - metrics-server.yaml
   - keda.yaml
   - nvidia-device-plugin.yaml
