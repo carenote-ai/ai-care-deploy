@@ -109,6 +109,7 @@ spec:
             - --max-model-len=8192          # 결정 7: 메모리가 빠듯해 작게 시작
             - --language-model-only         # 이미지 입력을 쓰지 않아 비전 인코더를 올리지 않음
             - --gpu-memory-utilization=0.9
+            - --max-num-seqs=32             # 기본 256은 24GB GPU의 Mamba 캐시 블록(97개)보다 많아 기동 실패. 보고서 동시 요청은 적음
           env:
             - {name: HOME, value: /tmp/home}   # 캐시(torch compile·triton)가 쓰는 곳. 루트 파일 시스템은 읽기 전용
             - {name: HF_HUB_OFFLINE, value: "1"}   # 가중치는 S3에서 받은 것만 씀
