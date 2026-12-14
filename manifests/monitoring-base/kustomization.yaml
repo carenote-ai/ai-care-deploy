@@ -4,3 +4,13 @@ resources:
   - prometheus-pv.yaml
   - grafana-secrets.yaml
   - discord-webhook.yaml
+# 대시보드: Grafana sidecar 가 라벨 grafana_dashboard="1" 인 ConfigMap 을 읽음(SPEC-observability 단계 2)
+configMapGenerator:
+  - name: grafana-dashboard-ai-care-ops
+    namespace: monitoring
+    files:
+      - dashboards/ai-care-ops.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"
