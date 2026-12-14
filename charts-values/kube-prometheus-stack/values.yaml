@@ -162,6 +162,14 @@ grafana:
       uid: loki
       url: http://loki.monitoring.svc:3100
       access: proxy
+    # ALB·SQS·RDS 지표(SPEC-observability 단계 2). 자격 증명은 Pod Identity(monitoring/grafana) → IAM 정책 grafana(CloudWatch 읽기)
+    - name: CloudWatch
+      type: cloudwatch
+      uid: cloudwatch
+      access: proxy
+      jsonData:
+        authType: default
+        defaultRegion: ap-northeast-2
   resources:
     requests: {cpu: 50m, memory: 192Mi}
     limits: {memory: 384Mi}
