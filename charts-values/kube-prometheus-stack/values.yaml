@@ -34,11 +34,67 @@ prometheus:
             requests:
               storage: 20Gi
 
+# 알림 (infra/SPEC-observability.md). Discord #ops-알림 으로 보내고 critical 만 ops-alert 역할을 멘션
+# Watchdog(항상 울림)·InfoInhibitor·info 는 보내지 않음. 웹훅 주소는 ESO Secret 파일로 읽음
 alertmanager:
+  config:
+    route:
+      group_by: [alertname, namespace]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+      receiver: discord
+      routes:
+        - receiver: "null"
+          matchers: ['alertname =~ "Watchdog|InfoInhibitor"']
+        - receiver: "null"
+          matchers: ['severity = "info"']
+        - receiver: discord-critical
+          matchers: ['severity = "critical"']
+    receivers:
+      - name: "null"
+      - name: discord
+        discord_configs:
+          - webhook_url_file: /etc/alertmanager/secrets/discord-ops-webhook/url
+            send_resolved: true
+      - name: discord-critical
+        discord_configs:
+          - webhook_url_file: /etc/alertmanager/secrets/discord-ops-webhook/url
+            send_resolved: true
+            content: '{{ if eq .Status "firing" }}<@&1581856455311499345>{{ end }}'   # ops-alert 역할(비밀 아님)
   alertmanagerSpec:
+    secrets: [discord-ops-webhook]
     resources:
       requests: {cpu: 10m, memory: 32Mi}
       limits: {memory: 128Mi}
+
+# 우리 알림 규칙(SPEC-observability 알림 대응표 "지금"). 차트가 PrometheusRule 로 만들어 CRD 순서 문제가 없음
+# 3번 Pod 재시작 반복은 차트 기본 KubePodCrashLooping 이 맡음
+additionalPrometheusRulesMap:
+  ai-care:
+    groups:
+      - name: ai-care
+        rules:
+          - alert: AiCarePodOOMKilled   # 3.15 3번
+            expr: |
+              increase(kube_pod_container_status_restarts_total{namespace=~"app|llm"}[10m]) > 0
+              and on (namespace, pod, container)
+              kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1
+            labels: {severity: warning}
+            annotations:
+              summary: "{{ $labels.namespace }}/{{ $labels.pod }} 의 {{ $labels.container }} 가 메모리 한도를 넘어 재시작됨(OOMKilled)"
+          - alert: AiCareSafetyWorkerDown   # 3.15 8번. 긴급 경로 안전장치가 멈춤
+            expr: kube_deployment_status_replicas_available{namespace="app", deployment=~"worker-emergency|dlq-handler"} == 0
+            for: 2m
+            labels: {severity: critical}
+            annotations:
+              summary: "{{ $labels.deployment }} 의 가용 Pod 가 0개입니다. 긴급 사건 처리·119 자동 신고가 멈춘 상태입니다"
+          - alert: AiCareFrontendDown   # 3.15 9번
+            expr: kube_deployment_status_replicas_available{namespace="app", deployment="fe"} == 0
+            for: 2m
+            labels: {severity: warning}
+            annotations:
+              summary: "fe 의 가용 Pod 가 0개입니다. 담당자 앱 화면(긴급 화면 제외)이 뜨지 않습니다"
 
 prometheusOperator:
   resources:

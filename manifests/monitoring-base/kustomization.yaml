@@ -3,3 +3,4 @@ kind: Kustomization
 resources:
   - prometheus-pv.yaml
   - grafana-secrets.yaml
+  - discord-webhook.yaml

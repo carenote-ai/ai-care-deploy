@@ -1,0 +1,18 @@
+# Alertmanager 가 Discord 운영 채널로 보낼 웹훅 주소. 값은 이 저장소에 없음(Secrets Manager → ESO)
+# Alertmanager 가 파일로 읽음(webhook_url_file): /etc/alertmanager/secrets/discord-ops-webhook/url
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: discord-ops-webhook
+  namespace: monitoring
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: aws-secrets-manager
+  target:
+    name: discord-ops-webhook
+  data:
+    - secretKey: url
+      remoteRef:
+        key: ai-care/discord/ops-webhook-url
