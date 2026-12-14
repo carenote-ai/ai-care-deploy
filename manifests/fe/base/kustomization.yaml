@@ -8,4 +8,4 @@ resources:
 images:
   - name: fe
     newName: 944296702922.dkr.ecr.ap-northeast-2.amazonaws.com/ai-care/fe
-    newTag: "8c1ef1e8a458"
+    newTag: "093d6deb4a59"
