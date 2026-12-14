@@ -89,6 +89,8 @@ data:
                   metricQueryType: 0
                   metricEditorMode: 1
                   region: ap-northeast-2
+                  # 수식(SEARCH 등) 모드라 값은 쓰이지 않지만, 없으면 플러그인이 "statistic or statistics field" 오류를 냄
+                  statistic: Average
                   period: "60"
                   expression: SEARCH('{AWS/SQS,QueueName} QueueName="ai-care-emergency" MetricName="ApproximateAgeOfOldestMessage"', 'Maximum', 60)
               - refId: B
@@ -119,6 +121,8 @@ data:
                   metricQueryType: 0
                   metricEditorMode: 1
                   region: ap-northeast-2
+                  # 수식(SEARCH 등) 모드라 값은 쓰이지 않지만, 없으면 플러그인이 "statistic or statistics field" 오류를 냄
+                  statistic: Average
                   period: "60"
                   expression: SEARCH('{AWS/RDS,DBInstanceIdentifier} DBInstanceIdentifier="ai-care" MetricName="DatabaseConnections"', 'Maximum', 60)
               - refId: B
@@ -149,6 +153,8 @@ data:
                   metricQueryType: 0
                   metricEditorMode: 1
                   region: ap-northeast-2
+                  # 수식(SEARCH 등) 모드라 값은 쓰이지 않지만, 없으면 플러그인이 "statistic or statistics field" 오류를 냄
+                  statistic: Average
                   period: "60"
                   expression: SEARCH('{AWS/RDS,DBInstanceIdentifier} DBInstanceIdentifier="ai-care" MetricName="DatabaseConnections"', 'Maximum', 60)
               - refId: B
@@ -179,6 +185,8 @@ data:
                   metricQueryType: 0
                   metricEditorMode: 1
                   region: ap-northeast-2
+                  # 수식(SEARCH 등) 모드라 값은 쓰이지 않지만, 없으면 플러그인이 "statistic or statistics field" 오류를 냄
+                  statistic: Average
                   period: "60"
                   expression: SEARCH('{AWS/RDS,DBInstanceIdentifier} DBInstanceIdentifier="ai-care" MetricName="CPUUtilization"', 'Average', 60)
               - refId: B
@@ -209,6 +217,8 @@ data:
                   metricQueryType: 0
                   metricEditorMode: 1
                   region: ap-northeast-2
+                  # 수식(SEARCH 등) 모드라 값은 쓰이지 않지만, 없으면 플러그인이 "statistic or statistics field" 오류를 냄
+                  statistic: Average
                   period: "300"
                   expression: IF(SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer} MetricName="RequestCount"', 'Sum', 300)) >= 20, 100*FILL(SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer} (MetricName="HTTPCode_Target_5XX_Count" OR MetricName="HTTPCode_ELB_5XX_Count")', 'Sum', 300)),0)/IF(SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer} MetricName="RequestCount"', 'Sum', 300)) > 0, SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer} MetricName="RequestCount"', 'Sum', 300)), 1), 0)
               - refId: B
