@@ -40,9 +40,11 @@ spec:
             - {name: ADMIN_WEB_BASE_URL, value: "https://admin.carenote-ai.cloud"}   # 119 접수 기록의 관리자 화면 주소
             - {name: FIELD_ENCRYPTION_KMS_KEY_ID, value: alias/ai-care-service}
             - {name: NODE_EXTRA_CA_CERTS, value: /etc/rds-ca/rds-ca.pem}
-            # 긴급 큐 주소만(보고서 큐 주소는 읽지 않음, #395)
+            # 긴급 큐(2차로 넘길 때 보냄)와 긴급 DLQ(받기·지우기)만. 보고서 큐 주소는 읽지 않음(#395)
             - name: SQS_EMERGENCY_QUEUE_URL
               valueFrom: {configMapKeyRef: {name: aws-endpoints, key: SQS_EMERGENCY_QUEUE_URL}}
+            - name: SQS_EMERGENCY_DLQ_URL
+              valueFrom: {configMapKeyRef: {name: aws-endpoints, key: SQS_EMERGENCY_DLQ_URL}}
             - name: DB_URL
               valueFrom: {secretKeyRef: {name: app-db, key: DB_URL}}
             - {name: OPS_ALERT_PROVIDER, value: discord}
