@@ -141,6 +141,9 @@ grafana:
   envValueFrom:
     GF_DATABASE_PASSWORD:
       secretKeyRef: {name: grafana-db, key: password}
+    # Grafana 알림 연락처(monitoring-base/grafana-alerting.yaml)가 $DISCORD_OPS_WEBHOOK_URL 로 읽음. 주소는 Git 에 쓰지 않음
+    DISCORD_OPS_WEBHOOK_URL:
+      secretKeyRef: {name: discord-ops-webhook, key: url}
   grafana.ini:
     server:
       root_url: https://grafana.carenote-ai.cloud
@@ -177,6 +180,11 @@ grafana:
     resources:
       requests: {cpu: 10m, memory: 64Mi}
       limits: {memory: 128Mi}
+    # 라벨 grafana_alert="1" 인 ConfigMap 을 /etc/grafana/provisioning/alerting 에 쓰고 다시 읽게 함
+    alerts:
+      enabled: true
+      label: grafana_alert
+      labelValue: "1"
   # ALB 1개 공유(SPEC-gitops "진입점"). 로그인 필수. 인증서는 LB Controller 가 host 로 ACM 에서 찾음
   ingress:
     enabled: true

@@ -1,0 +1,219 @@
+# Grafana 알림 (SPEC-observability 단계 3): CloudWatch 지표(긴급 큐·RDS·ALB 5xx) → Discord 운영 채널
+# Grafana sidecar 가 라벨 grafana_alert="1" 인 이 ConfigMap 을 provisioning/alerting 에 씀.
+# 주의: Grafana 는 provisioning 파일의 $이름 을 환경변수로 바꿈. 웹훅 주소 말고는 $ 를 쓰지 않음.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-alerting-ai-care
+  namespace: monitoring
+  labels:
+    grafana_alert: "1"
+data:
+  templates.yaml: |
+    apiVersion: 1
+    templates:
+      - orgId: 1
+        name: ai-care-ko
+        template: |
+          {{ define "ai-care.ko.title" }}{{ if eq .Status "firing" }}[장애 {{ len .Alerts.Firing }}건]{{ else }}[해결]{{ end }} {{ .CommonLabels.alertname }}{{ if eq .CommonLabels.severity "critical" }} (긴급){{ else if .CommonLabels.severity }} (주의){{ end }}{{ end }}
+          {{ define "ai-care.ko.message" }}{{ range .Alerts }}{{ .Annotations.summary }}
+          - 시작: {{ (.StartsAt.Add 32400000000000).Format "01/02 15:04:05" }} (KST){{ if eq .Status "resolved" }}
+          - 해결: {{ (.EndsAt.Add 32400000000000).Format "01/02 15:04:05" }} (KST){{ end }}
+          {{ end }}{{ end }}
+
+  contactpoints.yaml: |
+    apiVersion: 1
+    contactPoints:
+      - orgId: 1
+        name: discord-ops
+        receivers:
+          - uid: discord-ops
+            type: discord
+            disableResolveMessage: false
+            settings:
+              url: $DISCORD_OPS_WEBHOOK_URL
+              title: '{{ template "ai-care.ko.title" . }}'
+              message: '{{ template "ai-care.ko.message" . }}'
+      - orgId: 1
+        name: discord-ops-critical
+        receivers:
+          - uid: discord-ops-critical
+            type: discord
+            disableResolveMessage: false
+            settings:
+              url: $DISCORD_OPS_WEBHOOK_URL
+              title: '{{ template "ai-care.ko.title" . }}'
+              # 장애일 때만 Discord 역할 ops-alert 멘션 (SPEC-observability 열린 질문 3)
+              message: '{{ if eq .Status "firing" }}<@&1581856455311499345> {{ end }}{{ template "ai-care.ko.message" . }}'
+
+  policies.yaml: |
+    apiVersion: 1
+    policies:
+      - orgId: 1
+        receiver: discord-ops
+        group_by: [alertname]
+        group_wait: 30s
+        group_interval: 5m
+        repeat_interval: 4h
+        routes:
+          - receiver: discord-ops-critical
+            object_matchers:
+              - [severity, "=", critical]
+
+  rules.yaml: |
+    apiVersion: 1
+    groups:
+      - orgId: 1
+        name: ai-care-cloudwatch
+        folder: ai-care
+        interval: 1m
+        rules:
+          # 3.15 11번: 긴급 큐 가장 오래된 메시지 60초 초과
+          - uid: aicare-emergency-queue-stale
+            title: AiCareEmergencyQueueStale
+            condition: C
+            for: 1m
+            noDataState: OK
+            execErrState: Error
+            labels: {severity: critical}
+            annotations:
+              summary: 긴급 큐(ai-care-emergency)의 가장 오래된 메시지가 60초를 넘었습니다. 긴급 워커가 처리하지 못하고 있습니다.
+            data:
+              - refId: A
+                relativeTimeRange: {from: 600, to: 0}
+                datasourceUid: cloudwatch
+                model:
+                  refId: A
+                  datasource: {type: cloudwatch, uid: cloudwatch}
+                  queryMode: Metrics
+                  metricQueryType: 0
+                  metricEditorMode: 1
+                  region: ap-northeast-2
+                  period: "60"
+                  expression: SEARCH('{AWS/SQS,QueueName} QueueName="ai-care-emergency" MetricName="ApproximateAgeOfOldestMessage"', 'Maximum', 60)
+              - refId: B
+                datasourceUid: __expr__
+                model: {refId: B, type: reduce, expression: A, reducer: last, settings: {mode: dropNN}}
+              - refId: C
+                datasourceUid: __expr__
+                model: {refId: C, type: threshold, expression: B, conditions: [{evaluator: {type: gt, params: [60]}}]}
+
+          # 3.15 12번: RDS 사용 불가. 지표가 3분 넘게 안 들어오면 사용 불가로 봄(조건 자체는 항상 거짓, 데이터 없음 = 알림)
+          - uid: aicare-rds-unavailable
+            title: AiCareRdsUnavailable
+            condition: C
+            for: 3m
+            noDataState: Alerting
+            execErrState: Error
+            labels: {severity: critical}
+            annotations:
+              summary: RDS(ai-care) 지표가 3분 넘게 들어오지 않습니다. DB 사용 불가 또는 장애 조치 중일 수 있습니다. SNS 메일의 RDS 이벤트도 확인하세요.
+            data:
+              - refId: A
+                relativeTimeRange: {from: 300, to: 0}
+                datasourceUid: cloudwatch
+                model:
+                  refId: A
+                  datasource: {type: cloudwatch, uid: cloudwatch}
+                  queryMode: Metrics
+                  metricQueryType: 0
+                  metricEditorMode: 1
+                  region: ap-northeast-2
+                  period: "60"
+                  expression: SEARCH('{AWS/RDS,DBInstanceIdentifier} DBInstanceIdentifier="ai-care" MetricName="DatabaseConnections"', 'Maximum', 60)
+              - refId: B
+                datasourceUid: __expr__
+                model: {refId: B, type: reduce, expression: A, reducer: last, settings: {mode: dropNN}}
+              - refId: C
+                datasourceUid: __expr__
+                model: {refId: C, type: threshold, expression: B, conditions: [{evaluator: {type: lt, params: [0]}}]}
+
+          # 3.15 12번: 연결 수 80%. db.t4g.micro 의 max_connections 는 LEAST(DBInstanceClassMemory/9531392,5000) ≈ 80 이라 65(약 80%)
+          - uid: aicare-rds-connections-high
+            title: AiCareRdsConnectionsHigh
+            condition: C
+            for: 5m
+            noDataState: OK
+            execErrState: Error
+            labels: {severity: warning}
+            annotations:
+              summary: RDS(ai-care) 연결 수가 65(max_connections 약 80의 80%)를 5분 넘게 넘었습니다.
+            data:
+              - refId: A
+                relativeTimeRange: {from: 600, to: 0}
+                datasourceUid: cloudwatch
+                model:
+                  refId: A
+                  datasource: {type: cloudwatch, uid: cloudwatch}
+                  queryMode: Metrics
+                  metricQueryType: 0
+                  metricEditorMode: 1
+                  region: ap-northeast-2
+                  period: "60"
+                  expression: SEARCH('{AWS/RDS,DBInstanceIdentifier} DBInstanceIdentifier="ai-care" MetricName="DatabaseConnections"', 'Maximum', 60)
+              - refId: B
+                datasourceUid: __expr__
+                model: {refId: B, type: reduce, expression: A, reducer: last, settings: {mode: dropNN}}
+              - refId: C
+                datasourceUid: __expr__
+                model: {refId: C, type: threshold, expression: B, conditions: [{evaluator: {type: gt, params: [65]}}]}
+
+          # 3.15 12번: CPU 90% 5분
+          - uid: aicare-rds-cpu-high
+            title: AiCareRdsCpuHigh
+            condition: C
+            for: 5m
+            noDataState: OK
+            execErrState: Error
+            labels: {severity: warning}
+            annotations:
+              summary: RDS(ai-care) CPU가 90%를 5분 넘게 넘었습니다.
+            data:
+              - refId: A
+                relativeTimeRange: {from: 600, to: 0}
+                datasourceUid: cloudwatch
+                model:
+                  refId: A
+                  datasource: {type: cloudwatch, uid: cloudwatch}
+                  queryMode: Metrics
+                  metricQueryType: 0
+                  metricEditorMode: 1
+                  region: ap-northeast-2
+                  period: "60"
+                  expression: SEARCH('{AWS/RDS,DBInstanceIdentifier} DBInstanceIdentifier="ai-care" MetricName="CPUUtilization"', 'Average', 60)
+              - refId: B
+                datasourceUid: __expr__
+                model: {refId: B, type: reduce, expression: A, reducer: last, settings: {mode: dropNN}}
+              - refId: C
+                datasourceUid: __expr__
+                model: {refId: C, type: threshold, expression: B, conditions: [{evaluator: {type: gt, params: [90]}}]}
+
+          # API 5xx 비율(3.15 1번을 앱 지표 전까지 ALB 지표로 대신). 5분 구간 요청이 20건 미만이면 0으로 봄(적은 요청에서 오탐 방지)
+          - uid: aicare-alb-5xx-high
+            title: AiCareAlb5xxHigh
+            condition: C
+            for: 1m
+            noDataState: OK
+            execErrState: Error
+            labels: {severity: warning}
+            annotations:
+              summary: 최근 5분 동안 ALB 5xx 응답 비율이 5%를 넘었습니다(요청 20건 이상일 때만 셈). 대시보드 오류율·요청량 패널에서 대상 그룹을 확인하세요.
+            data:
+              - refId: A
+                relativeTimeRange: {from: 900, to: 0}
+                datasourceUid: cloudwatch
+                model:
+                  refId: A
+                  datasource: {type: cloudwatch, uid: cloudwatch}
+                  queryMode: Metrics
+                  metricQueryType: 0
+                  metricEditorMode: 1
+                  region: ap-northeast-2
+                  period: "300"
+                  expression: IF(SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer} MetricName="RequestCount"', 'Sum', 300)) >= 20, 100*FILL(SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer} (MetricName="HTTPCode_Target_5XX_Count" OR MetricName="HTTPCode_ELB_5XX_Count")', 'Sum', 300)),0)/IF(SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer} MetricName="RequestCount"', 'Sum', 300)) > 0, SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer} MetricName="RequestCount"', 'Sum', 300)), 1), 0)
+              - refId: B
+                datasourceUid: __expr__
+                model: {refId: B, type: reduce, expression: A, reducer: last, settings: {mode: dropNN}}
+              - refId: C
+                datasourceUid: __expr__
+                model: {refId: C, type: threshold, expression: B, conditions: [{evaluator: {type: gt, params: [5]}}]}

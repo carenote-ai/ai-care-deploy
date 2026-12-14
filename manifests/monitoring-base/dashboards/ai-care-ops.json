@@ -215,7 +215,7 @@
           "queryMode": "Metrics",
           "metricQueryType": 0,
           "metricEditorMode": 1,
-          "expression": "100*FILL(SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer} (MetricName=\"HTTPCode_Target_5XX_Count\" OR MetricName=\"HTTPCode_ELB_5XX_Count\")', 'Sum', 300)),0)/SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer} MetricName=\"RequestCount\"', 'Sum', 300))",
+          "expression": "100*FILL(SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer} (MetricName=\"HTTPCode_Target_5XX_Count\" OR MetricName=\"HTTPCode_ELB_5XX_Count\")', 'Sum', 300)),0)/IF(SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer} MetricName=\"RequestCount\"', 'Sum', 300)) > 0, SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer} MetricName=\"RequestCount\"', 'Sum', 300)), 1)",
           "region": "ap-northeast-2",
           "id": "",
           "period": "300",
