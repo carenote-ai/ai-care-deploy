@@ -57,11 +57,25 @@ alertmanager:
         discord_configs:
           - webhook_url_file: /etc/alertmanager/secrets/discord-ops-webhook/url
             send_resolved: true
+            title: '{{ template "ko.title" . }}'
+            message: '{{ template "ko.message" . }}'
       - name: discord-critical
         discord_configs:
           - webhook_url_file: /etc/alertmanager/secrets/discord-ops-webhook/url
             send_resolved: true
             content: '{{ if eq .Status "firing" }}<@&1581856455311499345>{{ end }}'   # ops-alert 역할(비밀 아님)
+            title: '{{ template "ko.title" . }}'
+            message: '{{ template "ko.message" . }}'
+  # 알림 제목·본문 한글 틀. 시각은 한국 시간. 차트 기본 규칙의 설명(description)은 영어 그대로
+  templateFiles:
+    ko.tmpl: |-
+      {{ define "ko.title" }}{{ if eq .Status "firing" }}[장애 {{ .Alerts.Firing | len }}건]{{ else }}[해결]{{ end }} {{ .CommonLabels.alertname }}{{ if .CommonLabels.severity }} ({{ if eq .CommonLabels.severity "critical" }}긴급{{ else }}주의{{ end }}){{ end }}{{ end }}
+
+      {{ define "ko.message" }}{{ range .Alerts }}
+      {{ if .Annotations.summary }}{{ .Annotations.summary }}{{ else }}{{ .Annotations.description }}{{ end }}
+      - 대상: {{ if .Labels.namespace }}{{ .Labels.namespace }}{{ else }}클러스터{{ end }}{{ if .Labels.deployment }}/{{ .Labels.deployment }}{{ else if .Labels.pod }}/{{ .Labels.pod }}{{ end }}
+      - 시작: {{ .StartsAt | tz "Asia/Seoul" | date "01/02 15:04:05" }}{{ if eq .Status "resolved" }}, 해결: {{ .EndsAt | tz "Asia/Seoul" | date "01/02 15:04:05" }}{{ end }}
+      {{ end }}{{ end }}
   alertmanagerSpec:
     secrets: [discord-ops-webhook]
     resources:
