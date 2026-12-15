@@ -1,7 +1,7 @@
 # metrics-server 3.14.0 (기본값 + 메모리 limit만 명시)
 resources:
   requests:
-    cpu: 50m
+    cpu: 10m   # 12/15 실사용 기준으로 낮춤(KubeCPUOvercommit)
     memory: 96Mi
   limits:
     memory: 192Mi

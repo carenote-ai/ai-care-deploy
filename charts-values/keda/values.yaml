@@ -7,19 +7,19 @@ serviceAccount:
 resources:
   operator:
     requests:
-      cpu: 50m
+      cpu: 10m   # 12/15 실사용 기준으로 낮춤(KubeCPUOvercommit)
       memory: 96Mi
     limits:
       memory: 256Mi
   metricServer:
     requests:
-      cpu: 50m
+      cpu: 10m
       memory: 96Mi
     limits:
       memory: 256Mi
   webhooks:
     requests:
-      cpu: 25m
+      cpu: 10m
       memory: 48Mi
     limits:
       memory: 128Mi

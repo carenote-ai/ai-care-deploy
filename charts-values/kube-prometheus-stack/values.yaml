@@ -16,7 +16,7 @@ prometheus:
     podMonitorSelectorNilUsesHelmValues: false
     ruleSelectorNilUsesHelmValues: false
     resources:
-      requests: {cpu: 200m, memory: 768Mi}
+      requests: {cpu: 100m, memory: 768Mi}   # 12/15 실사용 기준으로 낮춤(KubeCPUOvercommit). 사용 p95 47m, 최대 82m
       limits: {memory: 1536Mi}
     # Prometheus 를 지우면 PVC 도 지움. 남으면 PV pv-protection 때문에 밤 삭제(monitoring-base, 루트 앱)가 멈춤(12/7).
     # PV 가 Retain 이라 EBS 볼륨과 지표는 남고 다음 날 다시 붙음
@@ -112,8 +112,9 @@ additionalPrometheusRulesMap:
 
 prometheusOperator:
   resources:
-    requests: {cpu: 50m, memory: 64Mi}
+    requests: {cpu: 20m, memory: 64Mi}   # 12/15 실사용 기준으로 낮춤(KubeCPUOvercommit)
     limits: {memory: 256Mi}
+  # config-reloader 사이드카는 차트가 요청을 0으로 넘겨 monitoring LimitRange 기본값(10m)을 받음
 
 kube-state-metrics:
   resources:

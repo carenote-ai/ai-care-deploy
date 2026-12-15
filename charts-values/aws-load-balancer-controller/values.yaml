@@ -10,7 +10,7 @@ serviceAccount:
   name: aws-load-balancer-controller   # Pod Identity 표(platform/aws-load-balancer-controller)와 같아야 함
 resources:
   requests:
-    cpu: 50m
+    cpu: 10m   # 12/15 실사용 기준으로 낮춤(KubeCPUOvercommit)
     memory: 128Mi
   limits:
     memory: 256Mi
