@@ -220,7 +220,8 @@ data:
                   # 수식(SEARCH 등) 모드라 값은 쓰이지 않지만, 없으면 플러그인이 "statistic or statistics field" 오류를 냄
                   statistic: Average
                   period: "300"
-                  expression: IF(SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer} MetricName="RequestCount"', 'Sum', 300)) >= 20, 100*FILL(SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer} (MetricName="HTTPCode_Target_5XX_Count" OR MetricName="HTTPCode_ELB_5XX_Count")', 'Sum', 300)),0)/IF(SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer} MetricName="RequestCount"', 'Sum', 300)) > 0, SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer} MetricName="RequestCount"', 'Sum', 300)), 1), 0)
+                  # api·fe 대상 그룹만(Grafana·ArgoCD 제외, 12/15). 앱 5xx 가 없으면 지표가 없어 요청 수×0 을 섞어 0 으로 채움
+                  expression: 'IF(SUM(SEARCH(''{AWS/ApplicationELB,LoadBalancer,TargetGroup} MetricName="RequestCount" (TargetGroup=k8s-app-api OR TargetGroup=k8s-app-fe)'', ''Sum'', 300)) >= 20, 100*SUM([FILL(SEARCH(''{AWS/ApplicationELB,LoadBalancer,TargetGroup} MetricName="HTTPCode_Target_5XX_Count" (TargetGroup=k8s-app-api OR TargetGroup=k8s-app-fe)'', ''Sum'', 300),0), SEARCH(''{AWS/ApplicationELB,LoadBalancer,TargetGroup} MetricName="RequestCount" (TargetGroup=k8s-app-api OR TargetGroup=k8s-app-fe)'', ''Sum'', 300)*0])/IF(SUM(SEARCH(''{AWS/ApplicationELB,LoadBalancer,TargetGroup} MetricName="RequestCount" (TargetGroup=k8s-app-api OR TargetGroup=k8s-app-fe)'', ''Sum'', 300)) > 0, SUM(SEARCH(''{AWS/ApplicationELB,LoadBalancer,TargetGroup} MetricName="RequestCount" (TargetGroup=k8s-app-api OR TargetGroup=k8s-app-fe)'', ''Sum'', 300)), 1), 0)'
               - refId: B
                 datasourceUid: __expr__
                 model: {refId: B, type: reduce, expression: A, reducer: last, settings: {mode: dropNN}}
