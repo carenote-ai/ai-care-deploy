@@ -271,8 +271,8 @@
     {
       "id": 5,
       "type": "timeseries",
-      "title": "CPU (app·llm, Pod별)",
-      "description": "단위: CPU 코어",
+      "title": "CPU (app·llm, Deployment별 합계)",
+      "description": "단위: CPU 코어. Pod를 소속 워크로드(Deployment 등)로 묶어 합산. Pod별·노드별 세부는 기본 대시보드 Kubernetes / Compute Resources / Workload",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -284,8 +284,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{namespace=~\"app|llm\", container!=\"\"}[5m]))",
-          "legendFormat": "{{namespace}}/{{pod}}"
+          "expr": "sum by (namespace, workload) (node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{namespace=~\"app|llm\"} * on (namespace, pod) group_left (workload) namespace_workload_pod:kube_pod_owner:relabel{namespace=~\"app|llm\"})",
+          "legendFormat": "{{namespace}}/{{workload}}"
         }
       ],
       "fieldConfig": {
@@ -316,8 +316,8 @@
     {
       "id": 6,
       "type": "timeseries",
-      "title": "Memory (app·llm, Pod별)",
-      "description": "",
+      "title": "Memory (app·llm, Deployment별 합계)",
+      "description": "working set 기준. Pod를 소속 워크로드(Deployment 등)로 묶어 합산. Pod별 세부는 기본 대시보드 Kubernetes / Compute Resources / Workload",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -329,8 +329,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (namespace, pod) (container_memory_working_set_bytes{namespace=~\"app|llm\", container!=\"\"})",
-          "legendFormat": "{{namespace}}/{{pod}}"
+          "expr": "sum by (namespace, workload) (container_memory_working_set_bytes{namespace=~\"app|llm\", container!=\"\"} * on (namespace, pod) group_left (workload) namespace_workload_pod:kube_pod_owner:relabel{namespace=~\"app|llm\"})",
+          "legendFormat": "{{namespace}}/{{workload}}"
         }
       ],
       "fieldConfig": {
@@ -359,6 +359,116 @@
       }
     },
     {
+      "id": 22,
+      "type": "timeseries",
+      "title": "노드 CPU (사용률·요청량)",
+      "description": "사용률: node-exporter 기준 실제 사용. 요청량: Pending·Running Pod의 requests 합 ÷ 할당 가능량. 스케줄러는 요청량으로 배치하며 KubeCPUOvercommit도 요청량 기준",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace((1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))) * on (instance) group_left (nodename) node_uname_info, \"node_short\", \"$1\", \"nodename\", \"(ip-[0-9-]+).*\")",
+          "legendFormat": "{{node_short}} 사용률"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(sum by (node) (kube_pod_container_resource_requests{resource=\"cpu\"} * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Pending|Running\"} == 1)) / sum by (node) (kube_node_status_allocatable{resource=\"cpu\"}), \"node_short\", \"$1\", \"node\", \"(ip-[0-9-]+).*\")",
+          "legendFormat": "{{node_short}} 요청량(requests)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "spanNulls": true
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 17
+      }
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "노드 Memory (사용률·요청량)",
+      "description": "사용률: 1 - MemAvailable ÷ MemTotal. 요청량: Pending·Running Pod의 requests 합 ÷ 할당 가능량",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace((1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * on (instance) group_left (nodename) node_uname_info, \"node_short\", \"$1\", \"nodename\", \"(ip-[0-9-]+).*\")",
+          "legendFormat": "{{node_short}} 사용률"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(sum by (node) (kube_pod_container_resource_requests{resource=\"memory\"} * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Pending|Running\"} == 1)) / sum by (node) (kube_node_status_allocatable{resource=\"memory\"}), \"node_short\", \"$1\", \"node\", \"(ip-[0-9-]+).*\")",
+          "legendFormat": "{{node_short}} 요청량(requests)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "spanNulls": true
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 17
+      }
+    },
+    {
       "id": 7,
       "type": "row",
       "title": "SLO (최근 7일, 클러스터가 켜진 시간만)",
@@ -367,7 +477,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 17
+        "y": 25
       },
       "panels": []
     },
@@ -502,7 +612,7 @@
         "h": 5,
         "w": 6,
         "x": 0,
-        "y": 18
+        "y": 26
       }
     },
     {
@@ -636,7 +746,7 @@
         "h": 5,
         "w": 6,
         "x": 6,
-        "y": 18
+        "y": 26
       }
     },
     {
@@ -746,7 +856,7 @@
         "h": 5,
         "w": 6,
         "x": 12,
-        "y": 18
+        "y": 26
       }
     },
     {
@@ -856,7 +966,7 @@
         "h": 5,
         "w": 6,
         "x": 18,
-        "y": 18
+        "y": 26
       }
     },
     {
@@ -868,7 +978,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 23
+        "y": 31
       },
       "panels": []
     },
@@ -941,7 +1051,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 24
+        "y": 32
       }
     },
     {
@@ -997,7 +1107,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 24
+        "y": 32
       }
     },
     {
@@ -1042,7 +1152,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 24
+        "y": 32
       }
     },
     {
@@ -1054,7 +1164,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 32
+        "y": 40
       },
       "panels": []
     },
@@ -1111,7 +1221,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 33
+        "y": 41
       }
     },
     {
@@ -1183,7 +1293,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 33
+        "y": 41
       }
     },
     {
@@ -1239,7 +1349,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 33
+        "y": 41
       }
     },
     {
@@ -1251,7 +1361,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 41
+        "y": 49
       },
       "panels": []
     },
@@ -1282,7 +1392,7 @@
         "h": 10,
         "w": 24,
         "x": 0,
-        "y": 42
+        "y": 50
       }
     }
   ]
