@@ -82,8 +82,9 @@ spec:
           lifecycle:
             preStop:
               sleep: {seconds: 15}
+          # 12/15: requests 는 최근 3일 사용량(CPU p95·메모리 최대)의 1.5배 이상. 노드 1대가 빠져도 남은 노드에 다 들어가게(KubeCPU/MemoryOvercommit)
           resources:
-            requests: {cpu: 100m, memory: 256Mi}
+            requests: {cpu: 60m, memory: 128Mi}
             limits: {memory: 512Mi}
           securityContext:
             allowPrivilegeEscalation: false
