@@ -52,8 +52,13 @@ spec:
               valueFrom: {secretKeyRef: {name: app-db, key: DB_URL}}
             - name: AUTH_JWT_SECRET
               valueFrom: {secretKeyRef: {name: auth-jwt, key: AUTH_JWT_SECRET}}
+            # ElastiCache Valkey(12/15). 주소는 Terraform ConfigMap, 비밀번호는 redis-auth. 위에 정의한 변수만 $(…)로 펼쳐짐
+            - name: REDIS_HOST
+              valueFrom: {configMapKeyRef: {name: aws-endpoints, key: REDIS_HOST}}
+            - name: REDIS_PASSWORD
+              valueFrom: {secretKeyRef: {name: redis-auth, key: password}}
             - name: REDIS_URL
-              valueFrom: {secretKeyRef: {name: redis-auth, key: REDIS_URL}}
+              value: "rediss://:$(REDIS_PASSWORD)@$(REDIS_HOST):6379"
             - {name: OPS_ALERT_PROVIDER, value: discord}
             - name: DISCORD_OPS_WEBHOOK_URL
               valueFrom: {secretKeyRef: {name: discord-ops, key: DISCORD_OPS_WEBHOOK_URL}}
