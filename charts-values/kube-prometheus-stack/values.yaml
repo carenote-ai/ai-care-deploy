@@ -175,7 +175,8 @@ grafana:
         defaultRegion: ap-northeast-2
   resources:
     requests: {cpu: 50m, memory: 192Mi}
-    limits: {memory: 384Mi}
+    # 12/15: 평소 사용량이 337Mi(한도 384Mi의 88%)라 대시보드 조회가 몰리면 readiness 실패 → 503. 512Mi 로 올림
+    limits: {memory: 512Mi}
   sidecar:
     resources:
       requests: {cpu: 10m, memory: 64Mi}
