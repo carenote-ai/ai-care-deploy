@@ -16,7 +16,12 @@ metadata:
     app: worker-emergency
   annotations:
 spec:
-  replicas: 1
+  # 설계 3.18: 고정 2개, 서로 다른 노드(이중화). 노드가 2대라 새 Pod 를 먼저 띄울 자리가 없어
+  # 하나씩 내리고 올림(배포 중에도 1개는 남음, PDB 와 같음)
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
   selector:
     matchLabels:
       app: worker-emergency
@@ -26,6 +31,12 @@ spec:
         app: worker-emergency
     spec:
       serviceAccountName: worker-emergency
+      # 두 Pod 를 반드시 다른 노드에(노드 하나가 빠져도 하나는 남음)
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector: {matchLabels: {app: worker-emergency}}
+              topologyKey: kubernetes.io/hostname
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000   # 이미지의 node 사용자
@@ -84,3 +95,14 @@ spec:
         - {name: rds-ca, configMap: {name: rds-ca-worker}}
         - {name: fcm-sa, secret: {secretName: fcm-sa}}
         - {name: tmp, emptyDir: {}}
+---
+# 노드 비우기(drain)·업그레이드 때도 최소 1개는 남김(설계 3.18)
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: worker-emergency
+  namespace: app
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: worker-emergency}
