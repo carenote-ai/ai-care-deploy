@@ -1353,6 +1353,432 @@
       }
     },
     {
+      "id": 24,
+      "type": "row",
+      "title": "Redis (ElastiCache ai-care-redis)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 49
+      },
+      "panels": []
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "Primary 노드 (IsMaster)",
+      "description": "1이면 primary, 0이면 replica. 두 선이 뒤바뀌면 자동 장애 조치가 일어난 것(평소 001이 primary). 생성 직후 몇 분은 002가 1로 보일 수 있음.",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "cloudwatch"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "expression": "REMOVE_EMPTY(SEARCH('{AWS/ElastiCache,CacheClusterId} MetricName=\"IsMaster\" CacheClusterId=ai-care-redis', 'Maximum', 60))",
+          "region": "ap-northeast-2",
+          "id": "",
+          "period": "60",
+          "label": "${PROP('Dim.CacheClusterId')}",
+          "namespace": "",
+          "metricName": "",
+          "dimensions": {},
+          "statistic": "Average",
+          "matchExact": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "spanNulls": true
+          },
+          "min": 0,
+          "max": 1,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 50
+      }
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "복제 지연",
+      "description": "replica가 primary보다 뒤처진 시간. 장애 조치 때 이만큼의 최근 쓰기가 사라질 수 있음.",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "cloudwatch"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "expression": "REMOVE_EMPTY(SEARCH('{AWS/ElastiCache,CacheClusterId} MetricName=\"ReplicationLag\" CacheClusterId=ai-care-redis', 'Maximum', 60))",
+          "region": "ap-northeast-2",
+          "id": "",
+          "period": "60",
+          "label": "${PROP('Dim.CacheClusterId')}",
+          "namespace": "",
+          "metricName": "",
+          "dimensions": {},
+          "statistic": "Average",
+          "matchExact": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 50
+      }
+    },
+    {
+      "id": 27,
+      "type": "timeseries",
+      "title": "연결 수",
+      "description": "앱 연결이 없어도 ElastiCache 내부 연결이 있음(12/15 실측: primary 4, replica 6). 앱 Pod가 붙으면 primary 쪽이 늘어남(실측 10).",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "cloudwatch"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "expression": "REMOVE_EMPTY(SEARCH('{AWS/ElastiCache,CacheClusterId} MetricName=\"CurrConnections\" CacheClusterId=ai-care-redis', 'Maximum', 60))",
+          "region": "ap-northeast-2",
+          "id": "",
+          "period": "60",
+          "label": "${PROP('Dim.CacheClusterId')}",
+          "namespace": "",
+          "metricName": "",
+          "dimensions": {},
+          "statistic": "Average",
+          "matchExact": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 50
+      }
+    },
+    {
+      "id": 28,
+      "type": "timeseries",
+      "title": "pub/sub 명령 수 (1분 합)",
+      "description": "PUBLISH·SUBSCRIBE 등. 실시간 알림이 Redis를 지나가는지 보여 줌.",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "cloudwatch"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "expression": "REMOVE_EMPTY(SEARCH('{AWS/ElastiCache,CacheClusterId} MetricName=\"PubSubBasedCmds\" CacheClusterId=ai-care-redis', 'Sum', 60))",
+          "region": "ap-northeast-2",
+          "id": "",
+          "period": "60",
+          "label": "${PROP('Dim.CacheClusterId')}",
+          "namespace": "",
+          "metricName": "",
+          "dimensions": {},
+          "statistic": "Average",
+          "matchExact": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 58
+      }
+    },
+    {
+      "id": 29,
+      "type": "timeseries",
+      "title": "CPU · CPU 크레딧",
+      "description": "cache.t4g.micro는 버스터블 타입. 크레딧(오른쪽 축)이 0이 되면 기준선 성능으로 제한됨. vCPU 2개 이하 노드라 CPUUtilization을 봄.",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "cloudwatch"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "expression": "REMOVE_EMPTY(SEARCH('{AWS/ElastiCache,CacheClusterId} MetricName=\"CPUUtilization\" CacheClusterId=ai-care-redis', 'Average', 60))",
+          "region": "ap-northeast-2",
+          "id": "",
+          "period": "60",
+          "label": "${PROP('Dim.CacheClusterId')} CPU",
+          "namespace": "",
+          "metricName": "",
+          "dimensions": {},
+          "statistic": "Average",
+          "matchExact": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "expression": "REMOVE_EMPTY(SEARCH('{AWS/ElastiCache,CacheClusterId} MetricName=\"CPUCreditBalance\" CacheClusterId=ai-care-redis', 'Minimum', 60))",
+          "region": "ap-northeast-2",
+          "id": "",
+          "period": "60",
+          "label": "${PROP('Dim.CacheClusterId')} 크레딧",
+          "namespace": "",
+          "metricName": "",
+          "dimensions": {},
+          "statistic": "Average",
+          "matchExact": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "spanNulls": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 58
+      }
+    },
+    {
+      "id": 30,
+      "type": "timeseries",
+      "title": "메모리 · 퇴출",
+      "description": "메모리 사용률과 Evictions(오른쪽 축). Evictions가 0보다 크면 낙상 판단 상태가 TTL 전에 지워질 수 있음.",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "cloudwatch"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "expression": "REMOVE_EMPTY(SEARCH('{AWS/ElastiCache,CacheClusterId} MetricName=\"DatabaseMemoryUsagePercentage\" CacheClusterId=ai-care-redis', 'Maximum', 60))",
+          "region": "ap-northeast-2",
+          "id": "",
+          "period": "60",
+          "label": "${PROP('Dim.CacheClusterId')} 메모리",
+          "namespace": "",
+          "metricName": "",
+          "dimensions": {},
+          "statistic": "Average",
+          "matchExact": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "expression": "REMOVE_EMPTY(SEARCH('{AWS/ElastiCache,CacheClusterId} MetricName=\"Evictions\" CacheClusterId=ai-care-redis', 'Sum', 60))",
+          "region": "ap-northeast-2",
+          "id": "",
+          "period": "60",
+          "label": "${PROP('Dim.CacheClusterId')} 퇴출",
+          "namespace": "",
+          "metricName": "",
+          "dimensions": {},
+          "statistic": "Average",
+          "matchExact": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "spanNulls": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 58
+      }
+    },
+    {
       "id": 20,
       "type": "row",
       "title": "로그",
@@ -1361,7 +1787,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 49
+        "y": 66
       },
       "panels": []
     },
@@ -1392,7 +1818,7 @@
         "h": 10,
         "w": 24,
         "x": 0,
-        "y": 50
+        "y": 67
       }
     }
   ]
