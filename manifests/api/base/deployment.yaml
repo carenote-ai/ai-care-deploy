@@ -19,9 +19,6 @@ spec:
     metadata:
       labels:
         app: api
-      annotations:
-        # 12/15 배포·롤백 시연용. 이 PR 을 git revert 로 되돌리는 것까지가 시연
-        ai-care/rollback-demo: "applied"
     spec:
       serviceAccountName: api
       # 가능하면 다른 노드에(필수는 아님: 배포 때 새 Pod 를 먼저 띄울 수 있게)
