@@ -1,4 +1,5 @@
-# redis(Valkey): 이 저장소의 manifests/redis/base 를 그대로 적용. 앱(wave 4)보다 먼저
+# redis: ElastiCache Valkey 비밀번호 Secret(redis-auth)만 적용(12/15부터 Valkey 는 클러스터 밖). 앱(wave 4)보다 먼저.
+# prune 이라 이전 Redis Deployment·Service 는 이 변경이 동기화될 때 지워짐
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
