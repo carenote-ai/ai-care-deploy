@@ -72,7 +72,7 @@ alertmanager:
       {{ define "ko.title" }}{{ if eq .Status "firing" }}[장애 {{ .Alerts.Firing | len }}건]{{ else }}[해결]{{ end }} {{ .CommonLabels.alertname }}{{ if .CommonLabels.severity }} ({{ if eq .CommonLabels.severity "critical" }}긴급{{ else }}주의{{ end }}){{ end }}{{ end }}
 
       {{ define "ko.message" }}{{ range .Alerts }}
-      {{ if .Annotations.summary }}{{ .Annotations.summary }}{{ else }}{{ .Annotations.description }}{{ end }}
+      {{ if eq .Status "resolved" }}(발생 당시) {{ end }}{{ if .Annotations.summary }}{{ .Annotations.summary }}{{ else }}{{ .Annotations.description }}{{ end }}
       - 대상: {{ if .Labels.namespace }}{{ .Labels.namespace }}{{ else }}클러스터{{ end }}{{ if .Labels.deployment }}/{{ .Labels.deployment }}{{ else if .Labels.pod }}/{{ .Labels.pod }}{{ end }}
       - 시작: {{ .StartsAt | tz "Asia/Seoul" | date "01/02 15:04:05" }}{{ if eq .Status "resolved" }}, 해결: {{ .EndsAt | tz "Asia/Seoul" | date "01/02 15:04:05" }}{{ end }}
       {{ end }}{{ end }}

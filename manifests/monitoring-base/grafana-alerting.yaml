@@ -16,7 +16,7 @@ data:
         name: ai-care-ko
         template: |
           {{ define "ai-care.ko.title" }}{{ if eq .Status "firing" }}[장애 {{ len .Alerts.Firing }}건]{{ else }}[해결]{{ end }} {{ .CommonLabels.alertname }}{{ if eq .CommonLabels.severity "critical" }} (긴급){{ else if .CommonLabels.severity }} (주의){{ end }}{{ end }}
-          {{ define "ai-care.ko.message" }}{{ range .Alerts }}{{ .Annotations.summary }}
+          {{ define "ai-care.ko.message" }}{{ range .Alerts }}{{ if eq .Status "resolved" }}(발생 당시) {{ end }}{{ .Annotations.summary }}
           - 시작: {{ (.StartsAt.Add 32400000000000).Format "01/02 15:04:05" }} (KST){{ if eq .Status "resolved" }}
           - 해결: {{ (.EndsAt.Add 32400000000000).Format "01/02 15:04:05" }} (KST){{ end }}
           {{ end }}{{ end }}

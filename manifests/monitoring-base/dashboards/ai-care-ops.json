@@ -1400,7 +1400,7 @@
         "defaults": {
           "unit": "short",
           "custom": {
-            "spanNulls": true
+            "spanNulls": false
           },
           "min": 0,
           "max": 1,
