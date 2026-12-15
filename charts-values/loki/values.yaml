@@ -49,7 +49,7 @@ singleBinary:
     - name: data
       mountPath: /var/loki
   resources:
-    requests: {cpu: 100m, memory: 256Mi}
+    requests: {cpu: 25m, memory: 256Mi}   # 12/15 실사용 기준으로 낮춤(KubeCPUOvercommit). 사용 p95 13m
     limits: {memory: 512Mi}
 
 # 단일 실행 모드라 나머지 구성 요소는 0
