@@ -77,6 +77,11 @@ spec:
             httpGet: {path: /health, port: http}
             initialDelaySeconds: 10
             periodSeconds: 20
+          # 종료 시 ALB 가 이 Pod IP 를 대상에서 빼는 동안 요청을 계속 받음. 바로 닫으면 그 사이 요청이 실패함
+          # (12/15 Pod 강제 종료 시험에서 1건 시간 초과). terminationGracePeriodSeconds 30 안에 들어가야 함
+          lifecycle:
+            preStop:
+              sleep: {seconds: 15}
           resources:
             requests: {cpu: 100m, memory: 256Mi}
             limits: {memory: 512Mi}
