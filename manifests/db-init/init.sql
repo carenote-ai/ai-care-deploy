@@ -1,4 +1,4 @@
--- db-init Job 이 실행하는 SQL(job.yaml). 비밀번호·키는 psql 변수(:'grafana_pw', :'app_pw', :'litellm_pw', :'ml_key')로 받음
+-- db-init Job 이 실행하는 SQL(job.yaml). 비밀번호·키는 psql 변수(:'grafana_pw', :'app_pw', :'litellm_pw', :'mlflow_pw', :'ml_key')로 받음
 -- 이 파일을 바꾸면 ConfigMap 이름(해시)이 바뀌어 ArgoCD 가 차이를 보고 자동 동기화 → Sync 훅 Job 이 다시 돎
 SELECT 'CREATE ROLE grafana LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'grafana')\gexec
 ALTER ROLE grafana WITH LOGIN PASSWORD :'grafana_pw';
@@ -35,7 +35,14 @@ ALTER ROLE litellm WITH LOGIN PASSWORD :'litellm_pw';
 SELECT 'CREATE DATABASE litellm' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'litellm')\gexec
 REVOKE CONNECT ON DATABASE litellm FROM PUBLIC;
 GRANT CONNECT, TEMPORARY ON DATABASE litellm TO litellm;
+SELECT 'CREATE ROLE mlflow LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'mlflow')\gexec
+ALTER ROLE mlflow WITH LOGIN PASSWORD :'mlflow_pw';
+SELECT 'CREATE DATABASE mlflow' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'mlflow')\gexec
+REVOKE CONNECT ON DATABASE mlflow FROM PUBLIC;
+GRANT CONNECT, TEMPORARY ON DATABASE mlflow TO mlflow;
 \c grafana
 GRANT USAGE, CREATE ON SCHEMA public TO grafana;
 \c litellm
 GRANT USAGE, CREATE ON SCHEMA public TO litellm;
+\c mlflow
+GRANT USAGE, CREATE ON SCHEMA public TO mlflow;
