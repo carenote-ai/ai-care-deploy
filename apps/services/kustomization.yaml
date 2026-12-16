@@ -9,3 +9,4 @@ resources:
   - worker-emergency.yaml
   - worker-regular.yaml
   - dlq-handler.yaml
+  - mlflow.yaml

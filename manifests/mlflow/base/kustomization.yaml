@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - external-secrets.yaml
+  - mlflow.yaml
+# RDS CA(api 와 같은 공개 인증서). 이름을 앱마다 다르게 둠(dlq-handler 와 같은 이유)
+configMapGenerator:
+  - name: rds-ca-mlflow
+    namespace: ml
+    files:
+      - rds-ca.pem=rds-ca-ap-northeast-2.pem
+# 태그는 ai-care-service build.yml 이 바꿈(커밋 SHA 12자리, 불변). ml 이미지는 MLflow 서버·MLOps Job 공용(#774)
+images:
+  - name: ml
+    newName: 944296702922.dkr.ecr.ap-northeast-2.amazonaws.com/ai-care/ml
+    newTag: "7acdd4d409c2"
