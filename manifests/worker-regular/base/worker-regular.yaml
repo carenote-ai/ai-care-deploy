@@ -1,6 +1,6 @@
 # 정기 워커(backend/worker, WORKER_QUEUES=report). 보고서 큐만 받고 지움(IAM 역할 worker-regular 와 같은 범위, 보내지 않음)
 # 문서 추출(DOCUMENT_EXTRACT)·일일 보고서(REPORT_GENERATE)를 LiteLLM report 로 처리(SPEC-llm)
-# DB_URL·REDIS_URL·DISCORD_OPS_WEBHOOK_URL Secret 은 api 앱이 만든 것을 이름으로 읽음(앱 순서는 apps/services/worker-regular.yaml)
+# DB_URL·REDIS_URL·DISCORD_OPS_WEBHOOK_URL Secret 은 api 앱이 만든 것을 이름으로 읽음. litellm-worker·pseudonym-hmac 은 이 앱이 만듦(external-secrets.yaml)(앱 순서는 apps/services/worker-regular.yaml)
 # replicas 는 KEDA(scaled-object.yaml)가 정하므로 쓰지 않음
 apiVersion: v1
 kind: ServiceAccount
@@ -51,6 +51,13 @@ spec:
             - {name: LLM_MODEL, value: report}
             - name: LLM_API_KEY
               valueFrom: {secretKeyRef: {name: litellm-worker, key: LLM_API_KEY}}
+            # 보고서 색인 REPORT_INDEX(ai-care-service #165·PR #820). LLM_BASE_URL·LLM_API_KEY 를 같이 씀.
+            # 가상 키 litellm-worker 가 embedding 모델을 허용해야 함(허용 전이면 403 → 3번 재시도 뒤 DLQ)
+            - {name: EMBEDDING_PROVIDER, value: litellm}
+            - {name: EMBEDDING_MODEL, value: embedding}   # LiteLLM 별칭(Titan V2, manifests/litellm/base/config.yaml)
+            # 가명 처리 키. 값이 없으면 ESO 가 Secret 을 못 만들고, optional 이라 Pod 는 뜨되 색인하지 않고 경고만 남김
+            - name: PSEUDONYM_HMAC_KEY
+              valueFrom: {secretKeyRef: {name: pseudonym-hmac, key: PSEUDONYM_HMAC_KEY, optional: true}}
             - name: DB_URL
               valueFrom: {secretKeyRef: {name: app-db, key: DB_URL}}
             # ElastiCache Valkey(12/15). 주소는 Terraform ConfigMap, 비밀번호는 redis-auth. 위에 정의한 변수만 $(…)로 펼쳐짐
