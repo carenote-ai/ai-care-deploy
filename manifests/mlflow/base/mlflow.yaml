@@ -1,0 +1,97 @@
+# MLflow 추적·모델 레지스트리 서버(SPEC-ml-filter, MLOps). 아티팩트 프록시 모드: 클라이언트(학습·평가 Job, port-forward 한 노트북)는
+# HTTP 로만 올리고 받고, S3(models 버킷 mlflow/)는 이 Pod 만 씀(IAM mlflow 역할, Pod Identity ml/mlflow 는 tf-ephemeral).
+# 외부 노출 없음(Ingress 없음). 화면은 kubectl port-forward -n ml svc/mlflow 5000:5000
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mlflow
+  namespace: ml
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlflow
+  namespace: ml
+  labels:
+    app: mlflow
+spec:
+  replicas: 1
+  # 1개뿐이라 새 Pod 를 먼저 띄울 필요가 없음(DB 스키마 갱신이 두 버전에서 겹치지 않게)
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: mlflow
+  template:
+    metadata:
+      labels:
+        app: mlflow
+    spec:
+      serviceAccountName: mlflow
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001   # 이미지의 app 사용자
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: mlflow
+          image: ml
+          command: [mlflow, server]
+          # 클러스터 안 주소로 오는 요청만 받음(MLflow 3 의 Host 검사, 없으면 svc 주소 요청이 403)
+          args:
+            - --host=0.0.0.0
+            - --port=5000
+            - --workers=1
+            - --serve-artifacts
+            - --allowed-hosts=mlflow.ml.svc.cluster.local:5000,mlflow.ml.svc:5000,mlflow.ml:5000,mlflow:5000,localhost:*
+          env:
+            # MLflow 3 은 기본으로 백그라운드 Job 처리 프로세스(huey) 8개를 띄움(로컬 측정 2.3GiB). 쓰지 않으므로 끔(470MiB)
+            - {name: MLFLOW_SERVER_ENABLE_JOB_EXECUTION, value: "false"}
+            - {name: AWS_REGION, value: ap-northeast-2}
+            - {name: AWS_DEFAULT_REGION, value: ap-northeast-2}
+            - {name: HOME, value: /tmp}
+            - name: MLFLOW_ARTIFACTS_DESTINATION   # s3://<models 버킷>/mlflow (계정 ID 포함, Terraform 이 만든 ConfigMap)
+              valueFrom: {configMapKeyRef: {name: aws-endpoints, key: MLFLOW_ARTIFACTS_DESTINATION}}
+            - name: MLFLOW_BACKEND_STORE_URI
+              valueFrom: {secretKeyRef: {name: mlflow-db, key: MLFLOW_BACKEND_STORE_URI}}
+          ports:
+            - name: http
+              containerPort: 5000
+          # 빈 DB 면 처음 시작할 때 표를 만들어 오래 걸릴 수 있음
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 20
+          # 로컬 측정(amd64 에뮬레이션) 약 470MiB. 실제 사용량을 본 뒤 맞춤
+          resources:
+            requests: {cpu: 50m, memory: 384Mi}
+            limits: {memory: 768Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: rds-ca, mountPath: /etc/rds-ca, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: rds-ca, configMap: {name: rds-ca-mlflow}}
+        - {name: tmp, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mlflow
+  namespace: ml
+spec:
+  selector:
+    app: mlflow
+  ports:
+    - name: http
+      port: 5000
+      targetPort: http
