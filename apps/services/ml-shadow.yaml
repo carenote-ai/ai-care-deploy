@@ -1,0 +1,26 @@
+# ml-shadow: 이 저장소의 manifests/ml-shadow/base 를 그대로 적용(섀도 판정 CronJob, ml 네임스페이스)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ml-shadow
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "6"   # mlflow(5) 뒤. 모델을 MLflow 에서 받음
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/carenote-ai/ai-care-deploy.git
+    targetRevision: main
+    path: manifests/ml-shadow/base
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ml
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false   # 네임스페이스는 tf-ephemeral·namespaces 앱이 만듦
+      - ServerSideApply=true

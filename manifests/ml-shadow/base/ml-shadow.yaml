@@ -1,0 +1,60 @@
+# 섀도 판정 CronJob(SPEC-ml-filter 3장, ai-care-service #203·#831). 1시간마다 fall-filter@champion 으로
+# 아직 판정하지 않은 낙상 사건을 판정해 shadow_predictions 에 씀. 긴급 경로(워커·API)와 관계없음
+# 모델은 MLflow 서버에서 HTTP 로 받음(아티팩트 프록시). S3·AWS 권한이 필요 없어 Pod Identity 를 주지 않음
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ml-shadow
+  namespace: ml
+automountServiceAccountToken: false
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ml-shadow
+  namespace: ml
+spec:
+  schedule: "5 * * * *"          # 매시 5분(UTC). 정각에 도는 다른 일과 겹치지 않게
+  concurrencyPolicy: Forbid       # 앞 실행이 안 끝났으면 건너뜀. 같은 사건을 두 번 고르지 않게
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1             # 다시 돌려도 결과가 같음(ON CONFLICT DO NOTHING). 실패가 이어지면 다음 시각에 다시
+      activeDeadlineSeconds: 900  # 보통 1분 안쪽(SPEC-ml-filter 4.4). 멈추면 15분에 끝냄
+      template:
+        metadata:
+          labels:
+            app: ml-shadow
+        spec:
+          serviceAccountName: ml-shadow
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001   # 이미지의 app 사용자
+            runAsGroup: 10001
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: ml-shadow
+              image: ml
+              command: [python, -m, mlops.shadow_predict, --config, /app/config/detection.yaml]
+              env:
+                - {name: MLFLOW_TRACKING_URI, value: "http://mlflow:5000"}
+                - {name: MLFLOW_DISABLE_AGENT_HINT, value: "1"}
+                - {name: HOME, value: /tmp}
+                - name: DB_URL
+                  valueFrom: {secretKeyRef: {name: ml-job-db, key: DB_URL}}
+              resources:
+                requests: {cpu: 100m, memory: 256Mi}   # SPEC-ml-filter 4.4
+                limits: {memory: 512Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              volumeMounts:
+                - {name: rds-ca, mountPath: /etc/rds-ca, readOnly: true}
+                - {name: tmp, mountPath: /tmp}   # MLflow 가 모델 파일을 받는 임시 폴더
+          volumes:
+            - {name: rds-ca, configMap: {name: rds-ca-ml-shadow}}
+            - {name: tmp, emptyDir: {}}
