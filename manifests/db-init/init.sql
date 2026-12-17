@@ -1,4 +1,4 @@
--- db-init Job 이 실행하는 SQL(job.yaml). 비밀번호·키는 psql 변수(:'grafana_pw', :'app_pw', :'litellm_pw', :'mlflow_pw', :'ml_job_pw', :'ml_key')로 받음
+-- db-init Job 이 실행하는 SQL(job.yaml). 비밀번호·키는 psql 변수(:'grafana_pw', :'app_pw', :'litellm_pw', :'mlflow_pw', :'ml_job_pw', :'grafana_ro_pw', :'ml_key')로 받음
 -- 이 파일을 바꾸면 ConfigMap 이름(해시)이 바뀌어 ArgoCD 가 차이를 보고 자동 동기화 → Sync 훅 Job 이 다시 돎
 SELECT 'CREATE ROLE grafana LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'grafana')\gexec
 ALTER ROLE grafana WITH LOGIN PASSWORD :'grafana_pw';
@@ -16,6 +16,11 @@ SELECT 'CREATE ROLE ml_job LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE r
 ALTER ROLE ml_job WITH LOGIN PASSWORD :'ml_job_pw';
 GRANT CONNECT ON DATABASE aicare TO ml_job;
 GRANT USAGE ON SCHEMA public TO ml_job;
+-- Grafana 읽기 계정 grafana_ro(#216 ③). 섀도 판정 대시보드의 데이터소스. 접속만 줌. 뷰·표 SELECT 는 앱 마이그레이션이 GRANT 로 검(명세 07 5절)
+SELECT 'CREATE ROLE grafana_ro LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'grafana_ro')\gexec
+ALTER ROLE grafana_ro WITH LOGIN PASSWORD :'grafana_ro_pw';
+GRANT CONNECT ON DATABASE aicare TO grafana_ro;
+GRANT USAGE ON SCHEMA public TO grafana_ro;
 -- 학습용 뷰 가명 ID 키(#642). 스키마·표는 마스터 소유, app 은 읽기만(뷰가 app 권한으로 읽음). ml_job·grafana_ro 에는 주지 않음
 -- 키는 Secrets Manager ai-care/ml/pseudonym-id-key(64자리 hex). 비었으면(값을 넣기 전) 넣지 않고 넘어감
 CREATE SCHEMA IF NOT EXISTS ml_private;
