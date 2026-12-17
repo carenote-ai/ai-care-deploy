@@ -1,5 +1,5 @@
 # RDS 에 DB·계정을 멱등하게 만드는 Job(인프라 3.7·3.15·3.21). ArgoCD Sync 훅이라 이 앱이 동기화될 때마다 다시 돎
-# 지금 만드는 것: grafana 계정·DB, aicare DB 의 vector 확장, 앱 계정 app(SPEC-apps 결정 1), litellm 계정·DB(SPEC-llm 결정 3), 가명 ID 키 표 ml_private.pseudonym_key(#642), mlflow 계정·DB(SPEC-ml-filter 4.2). grafana_ro·ml_job 은 비밀값을 넣은 뒤 여기에 더함
+# 지금 만드는 것: grafana 계정·DB, aicare DB 의 vector 확장, 앱 계정 app(SPEC-apps 결정 1), litellm 계정·DB(SPEC-llm 결정 3), 가명 ID 키 표 ml_private.pseudonym_key(#642), mlflow 계정·DB(SPEC-ml-filter 4.2), ML Job 계정 ml_job(SPEC-ml-filter 4.1). grafana_ro 는 비밀값을 넣은 뒤 여기에 더함
 # RDS 가 아침에 시작 중이면 접속이 실패함 → backoffLimit 으로 재시도(10s 부터 2배, 최대 약 10분)
 apiVersion: batch/v1
 kind: Job
@@ -45,6 +45,8 @@ spec:
               valueFrom: {secretKeyRef: {name: db-init-litellm, key: password}}
             - name: MLFLOW_DB_PASSWORD
               valueFrom: {secretKeyRef: {name: db-init-mlflow, key: password}}
+            - name: ML_JOB_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: db-init-ml-job, key: password}}
             # 가명 ID 키(#642). optional: 값을 넣기 전(Secret 없음)에도 Job 이 멈추지 않고 키만 건너뜀
             - name: ML_PSEUDONYM_ID_KEY
               valueFrom: {secretKeyRef: {name: db-init-ml-pseudonym, key: key, optional: true}}
@@ -59,7 +61,7 @@ spec:
           args:
             - |
               set -eu
-              psql -v ON_ERROR_STOP=1 -v grafana_pw="$GRAFANA_DB_PASSWORD" -v app_pw="$APP_DB_PASSWORD" -v litellm_pw="$LITELLM_DB_PASSWORD" -v mlflow_pw="$MLFLOW_DB_PASSWORD" -v ml_key="${ML_PSEUDONYM_ID_KEY:-}" -f /sql/init.sql
+              psql -v ON_ERROR_STOP=1 -v grafana_pw="$GRAFANA_DB_PASSWORD" -v app_pw="$APP_DB_PASSWORD" -v litellm_pw="$LITELLM_DB_PASSWORD" -v mlflow_pw="$MLFLOW_DB_PASSWORD" -v ml_job_pw="$ML_JOB_DB_PASSWORD" -v ml_key="${ML_PSEUDONYM_ID_KEY:-}" -f /sql/init.sql
               echo "db-init 완료"
           resources:
             requests: {cpu: 50m, memory: 64Mi}
