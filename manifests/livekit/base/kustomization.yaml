@@ -1,0 +1,8 @@
+# LiveKit 1단계(ai-care-service infra/SPEC-livekit.md): 1대, 시그널링은 ALB, 미디어는 노드 공인 IP 직접 접속, TURN 없음
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - external-secrets.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
