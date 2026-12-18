@@ -1,0 +1,55 @@
+# 섀도 판정 적합성 평가 CronJob(ai-care-service #203·#918, 명세 08 F-AI-03 3·4번). 하루 한 번 shadow_predictions 를
+# 학습용 뷰 ml_training_incidents 의 라벨과 맞춰 일치율·위험한 놓침 등을 MLflow 실험 fall-filter-shadow-eval 에 남김
+# ml-shadow 와 같은 DB 계정(ml_job, Secret ml-job-db)·RDS CA·ServiceAccount 를 씀. 쓰기는 MLflow 에만 하고 DB 는 읽기만
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ml-eval
+  namespace: ml
+spec:
+  schedule: "0 17 * * *"        # 매일 17:00(한국 시간). 클러스터는 평일 08:30~23:59 에만 떠 있음(scheduler.tf)
+  timeZone: Asia/Seoul
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1             # 실행할 때마다 새 run 을 남기므로 실패 재시도는 한 번만
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels:
+            app: ml-eval
+        spec:
+          serviceAccountName: ml-shadow
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001   # 이미지의 app 사용자
+            runAsGroup: 10001
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: ml-eval
+              image: ml
+              command: [python, -m, mlops.shadow_eval]
+              env:
+                - {name: MLFLOW_TRACKING_URI, value: "http://mlflow:5000"}
+                - {name: MLFLOW_DISABLE_AGENT_HINT, value: "1"}
+                - {name: HOME, value: /tmp}
+                - name: DB_URL
+                  valueFrom: {secretKeyRef: {name: ml-job-db, key: DB_URL}}
+              # 모델을 불러오지 않고 표 두 개를 붙여 세기만 함. ml-shadow 와 같은 값으로 두고 실제 사용량을 본 뒤 맞춤
+              resources:
+                requests: {cpu: 100m, memory: 256Mi}
+                limits: {memory: 512Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              volumeMounts:
+                - {name: rds-ca, mountPath: /etc/rds-ca, readOnly: true}
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - {name: rds-ca, configMap: {name: rds-ca-ml-shadow}}
+            - {name: tmp, emptyDir: {}}
