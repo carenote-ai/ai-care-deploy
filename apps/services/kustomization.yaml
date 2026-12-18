@@ -10,3 +10,4 @@ resources:
   - worker-regular.yaml
   - dlq-handler.yaml
   - mlflow.yaml
+  - ml-shadow.yaml
