@@ -17,3 +17,14 @@ spec:
         memory: 64Mi
       default:
         memory: 256Mi
+---
+# 들어오는 통신 기본 거부(ai-care-service #899·#873). 허용은 각 워크로드 매니페스트의 NetworkPolicy 가 정함
+# VPC CNI 네트워크 정책이 켜져 있어야 효과가 있음(ephemeral eks.tf vpc-cni enableNetworkPolicy). 나가는 통신은 막지 않음
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: app
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]

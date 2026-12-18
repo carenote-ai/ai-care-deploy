@@ -7,7 +7,7 @@ model_list:
     litellm_params:
       model: openai/qwen3.5-9b
       api_base: http://vllm.llm.svc.cluster.local:8000/v1
-      api_key: none   # vLLM 은 클러스터 안에서만 부르고 키를 두지 않음
+      api_key: os.environ/VLLM_API_KEY   # vLLM 은 키가 있어야 받음(#899). 네트워크 정책으로도 LiteLLM 만 닿음
       # Qwen3.5 는 기본으로 생각 과정을 먼저 출력해 JSON 응답이 깨짐 → 끔(vLLM 에 chat_template_kwargs 로 전달됨, 로컬 확인)
       extra_body: {chat_template_kwargs: {enable_thinking: false}}
       order: 1

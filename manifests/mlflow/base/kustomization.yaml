@@ -1,6 +1,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
+  - network-policy.yaml
   - external-secrets.yaml
   - mlflow.yaml
 # RDS CA(api 와 같은 공개 인증서). 이름을 앱마다 다르게 둠(dlq-handler 와 같은 이유)

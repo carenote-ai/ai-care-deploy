@@ -1,0 +1,15 @@
+# MLflow 는 인증이 없어 ml 네임스페이스(섀도 판정·학습 Job)에서만 받음(ai-care-service #873, #814 지적). 기본 거부는 namespaces/ml.yaml
+# 노트북에서 쓰는 kubectl port-forward 는 Pod 네트워크를 거치지 않아 이 정책과 관계없음
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mlflow
+  namespace: ml
+spec:
+  podSelector:
+    matchLabels: {app: mlflow}
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{port: 5000, protocol: TCP}]
+      from:
+        - podSelector: {}

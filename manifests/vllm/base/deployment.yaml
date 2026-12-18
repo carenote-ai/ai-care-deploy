@@ -115,6 +115,8 @@ spec:
             - {name: HOME, value: /tmp/home}   # 캐시(torch compile·triton)가 쓰는 곳. 루트 파일 시스템은 읽기 전용
             - {name: HF_HUB_OFFLINE, value: "1"}   # 가중치는 S3에서 받은 것만 씀
             - {name: VLLM_NO_USAGE_STATS, value: "1"}
+            - name: VLLM_API_KEY   # 키 없는 /v1 요청은 401(#899). 인자가 아니라 환경변수라 프로세스 목록에 남지 않음
+              valueFrom: {secretKeyRef: {name: vllm-api-key, key: VLLM_API_KEY}}
           ports:
             - name: http
               containerPort: 8000
