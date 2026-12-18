@@ -1,4 +1,4 @@
-# ml-shadow: 이 저장소의 manifests/ml-shadow/base 를 그대로 적용(섀도 판정 CronJob, ml 네임스페이스)
+# ml-shadow: 이 저장소의 manifests/ml-shadow/base 를 그대로 적용(섀도 판정 CronJob ml-shadow·적합성 평가 CronJob ml-eval, ml 네임스페이스)
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
