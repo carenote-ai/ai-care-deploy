@@ -40,7 +40,7 @@ spec:
           image: litellm
           args: ["--config", "/etc/litellm/config.yaml", "--port", "4000"]
           envFrom:
-            # LITELLM_MASTER_KEY, LITELLM_SALT_KEY, DATABASE_URL
+            # LITELLM_MASTER_KEY, LITELLM_SALT_KEY, DATABASE_URL, VLLM_API_KEY
             - secretRef: {name: litellm}
           env:
             - {name: AWS_REGION, value: ap-northeast-2}

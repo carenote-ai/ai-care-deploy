@@ -1,4 +1,4 @@
-# 네임스페이스 6개 + LimitRange. argocd 네임스페이스는 Terraform(Helm)이 만듦. 여기 두면 밤에 namespaces 앱을 지울 때 ArgoCD 자신이 지워짐
+# 네임스페이스 6개 + LimitRange + app·llm·ml 들어오는 통신 기본 거부(#899). argocd 네임스페이스는 Terraform(Helm)이 만듦. 여기 두면 밤에 namespaces 앱을 지울 때 ArgoCD 자신이 지워짐
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
