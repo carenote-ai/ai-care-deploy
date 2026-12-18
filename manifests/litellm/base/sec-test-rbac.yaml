@@ -1,0 +1,29 @@
+# 보안팀 LiteLLM 시험(12/18 결정). 노트북에서 kubectl port-forward 로 LiteLLM 에 접속하는 권한만 줌
+# 그룹 sec-llm-portforward 는 ai-care-service ephemeral access.tf 가 sec01·sec02 에 붙임
+# 조회(파드·서비스)와 port-forward 만 가능하고 바꾸기·로그·exec·Secret 읽기는 못 함. 폐기 요청이 오면 이 파일과 access.tf 블록을 지움
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: sec-llm-portforward
+  namespace: llm
+rules:
+  - apiGroups: [""]
+    resources: [pods, services]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [pods/portforward]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: sec-llm-portforward
+  namespace: llm
+subjects:
+  - kind: Group
+    name: sec-llm-portforward
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: sec-llm-portforward
+  apiGroup: rbac.authorization.k8s.io

@@ -7,6 +7,7 @@ resources:
   - deployment.yaml
   - service.yaml
   - pdb.yaml
+  - sec-test-rbac.yaml   # 보안팀 port-forward 권한(임시)
 # 설정이 바뀌면 이름 해시가 바뀌어 Deployment 가 새 Pod 로 교체됨
 configMapGenerator:
   - name: litellm-config
