@@ -1,0 +1,56 @@
+# 재학습·교체 게이트 CronJob(ai-care-service #202·#971, 명세 08 F-AI-02). 학습용 뷰 ml_training_incidents 의 라벨로
+# @champion 에서 이어 학습하고, 게이트(AI Hub 검증 클립·실제 사건 평가 세트의 위험한 놓침)를 넘을 때만 @champion 을 옮김
+# 학습할지는 Job 이 정함(마지막 학습 뒤 ai.retrain_interval_day 경과 + 새 라벨 + 건수 기준). 그래서 하루 한 번 돌려도 됨
+# 입력(AI Hub 묶음·champion 가중치)은 MLflow 에서만 받음(S3 권한 없음). ml-shadow 와 같은 DB 계정(ml_job, 읽기만)·RDS CA·ServiceAccount
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ml-train
+  namespace: ml
+spec:
+  schedule: "30 17 * * *"       # 매일 17:30(한국 시간). ml-eval(17:00) 뒤. 클러스터는 평일 08:30~23:59 에만 떠 있음(scheduler.tf)
+  timeZone: Asia/Seoul
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0             # 학습하면 새 모델 버전을 등록하므로 실패해도 다시 돌리지 않음. 다음 날 다시 판단
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app: ml-train
+        spec:
+          serviceAccountName: ml-shadow
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001   # 이미지의 app 사용자
+            runAsGroup: 10001
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: ml-train
+              image: ml
+              command: [python, -m, mlops.train, --config, /app/config/detection.yaml]
+              env:
+                - {name: MLFLOW_TRACKING_URI, value: "http://mlflow:5000"}
+                - {name: MLFLOW_DISABLE_AGENT_HINT, value: "1"}
+                - {name: HOME, value: /tmp}
+                - name: DB_URL
+                  valueFrom: {secretKeyRef: {name: ml-job-db, key: DB_URL}}
+              # AI Hub 묶음(압축 293MB, 풀면 약 0.4GB) + 학습 창 float32 + torch. 로컬 추정 최대 약 1.2GB. 첫 실행 사용량을 본 뒤 맞춤
+              resources:
+                requests: {cpu: 500m, memory: 1536Mi}
+                limits: {memory: 3Gi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              volumeMounts:
+                - {name: rds-ca, mountPath: /etc/rds-ca, readOnly: true}
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - {name: rds-ca, configMap: {name: rds-ca-ml-shadow}}
+            - {name: tmp, emptyDir: {sizeLimit: 2Gi}}   # MLflow 에서 받은 묶음·새 모델 파일을 잠시 둠

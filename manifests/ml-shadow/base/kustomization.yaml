@@ -4,6 +4,7 @@ resources:
   - external-secrets.yaml
   - ml-shadow.yaml
   - ml-eval.yaml
+  - ml-train.yaml
 # RDS CA(api 와 같은 공개 인증서). 이름을 앱마다 다르게 둠(dlq-handler 와 같은 이유)
 configMapGenerator:
   - name: rds-ca-ml-shadow
