@@ -13,4 +13,4 @@ configMapGenerator:
 images:
   - name: ml
     newName: 944296702922.dkr.ecr.ap-northeast-2.amazonaws.com/ai-care/ml
-    newTag: "d91f85e6493b"
+    newTag: "262ca0f22b2c"
