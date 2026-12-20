@@ -67,6 +67,10 @@ spec:
             - {name: MOCK_FALL_ENABLED, value: "true"}
             - name: DISCORD_119_WEBHOOK_URL
               valueFrom: {secretKeyRef: {name: discord-mock119, key: DISCORD_119_WEBHOOK_URL}}
+            # 끊긴 감지 폰에 FCM CHECK_STATE(ai-care-service #1004). 키 파일은 worker-emergency 앱의 Secret fcm-sa 를 같이 씀
+            # optional: Secret 이 없어도 Pod 는 뜨고, 파일이 없으면 api 가 경고 후 기록만 남김(device-push.ts)
+            - {name: PUSH_PROVIDER, value: fcm}
+            - {name: GOOGLE_APPLICATION_CREDENTIALS, value: /etc/fcm/service-account.json}
           ports:
             - name: http
               containerPort: 3000
@@ -93,9 +97,11 @@ spec:
           volumeMounts:
             - {name: rds-ca, mountPath: /etc/rds-ca, readOnly: true}
             - {name: tmp, mountPath: /tmp}
+            - {name: fcm-sa, mountPath: /etc/fcm, readOnly: true}
       volumes:
         - {name: rds-ca, configMap: {name: rds-ca}}
         - {name: tmp, emptyDir: {}}
+        - {name: fcm-sa, secret: {secretName: fcm-sa, optional: true}}
 ---
 # 노드 비우기(drain)·업그레이드 때도 최소 1개는 남김(설계 3.18)
 apiVersion: policy/v1
