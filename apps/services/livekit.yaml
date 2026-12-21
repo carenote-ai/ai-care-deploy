@@ -17,6 +17,12 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: media
+  # 평소 replicas 0. infra-media-up 이 kubectl scale 로 1로 올림 → 그 값을 되돌리지 않게 replicas 차이는 무시(vllm 과 같음)
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: livekit
+      jsonPointers: [/spec/replicas]
   syncPolicy:
     automated:
       prune: true
@@ -24,3 +30,4 @@ spec:
     syncOptions:
       - CreateNamespace=false   # 네임스페이스는 namespaces 앱이 만듦
       - ServerSideApply=true
+      - RespectIgnoreDifferences=true
