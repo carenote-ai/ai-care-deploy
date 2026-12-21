@@ -6,7 +6,8 @@ metadata:
   name: livekit
   namespace: media
 spec:
-  replicas: 1
+  # 평소 0대(12/21). 켜기·끄기는 ai-care-service GitHub Actions infra-media-up / infra-media-down(노드 그룹과 함께). ArgoCD 는 replicas 차이를 무시함
+  replicas: 0
   # 노드 1대에 hostNetwork 포트를 쓰므로 새 Pod 는 이전 Pod 가 내려간 뒤 뜸
   strategy: {type: Recreate}
   selector:
