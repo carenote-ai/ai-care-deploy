@@ -1,4 +1,4 @@
-# LiteLLM 모델 목록(SPEC-llm "모델 목록"). 앱은 report·embedding 이름만 앎. 바꾸면 ConfigMap 해시가 바뀌어 Pod 가 다시 뜸
+# LiteLLM 모델 목록(SPEC-llm "모델 목록"). 앱은 report·chat·embedding 이름만 앎. 바꾸면 ConfigMap 해시가 바뀌어 Pod 가 다시 뜸
 # Bedrock 자격 증명은 Pod Identity(llm/litellm → persistent iam.tf litellm 역할). 키를 여기 넣지 않음
 # report-fallback: report 가 실패하면 넘어감. 가상 키가 report-fallback 도 허용해야 넘어감(12/9 로컬 확인)
 # report 는 order 1(vLLM) → 2(Nova Lite) 순서. vLLM 이 꺼져 있으면 같은 요청 안에서 Nova Lite 로 넘어감(12/11 v1.108.28 로컬 확인)
@@ -20,12 +20,29 @@ model_list:
     litellm_params:
       model: bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0
       aws_region_name: ap-northeast-2
+  # chat: 챗봇 경로(명세 부록 B 290·350번). report 와 같은 순서지만 별칭을 나눠 관리자 선택(F-ADM-04)과 비용 기록이 경로별로 갈림
+  - model_name: chat
+    litellm_params:
+      model: openai/qwen3.5-9b
+      api_base: http://vllm.llm.svc.cluster.local:8000/v1
+      api_key: os.environ/VLLM_API_KEY
+      extra_body: {chat_template_kwargs: {enable_thinking: false}}
+      order: 1
+  - model_name: chat
+    litellm_params:
+      model: bedrock/apac.amazon.nova-lite-v1:0
+      aws_region_name: ap-northeast-2
+      order: 2
+  - model_name: chat-fallback
+    litellm_params:
+      model: bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0
+      aws_region_name: ap-northeast-2
   - model_name: embedding
     litellm_params:
       model: bedrock/amazon.titan-embed-text-v2:0
       aws_region_name: ap-northeast-2
 router_settings:
-  fallbacks: [{"report": ["report-fallback"]}]
+  fallbacks: [{"report": ["report-fallback"]}, {"chat": ["chat-fallback"]}]
 litellm_settings:
   num_retries: 1
   request_timeout: 120
