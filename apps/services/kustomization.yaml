@@ -11,3 +11,4 @@ resources:
   - dlq-handler.yaml
   - mlflow.yaml
   - ml-shadow.yaml
+  - livekit.yaml

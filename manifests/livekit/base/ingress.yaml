@@ -1,0 +1,25 @@
+# 시그널링(WebSocket) wss://media.carenote-ai.cloud → LiveKit 7880. 같은 ALB(group.name=ai-care), 인증서는 *.carenote-ai.cloud
+# 7880 은 인터넷에 직접 열지 않음(보안 그룹 ai-care-media). ALB → 노드 IP:7880 규칙은 LB Controller 가 노드 보안 그룹에 더함
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: livekit
+  namespace: media
+  annotations:
+    alb.ingress.kubernetes.io/group.name: ai-care
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/healthcheck-path: /
+spec:
+  ingressClassName: alb
+  rules:
+    - host: media.carenote-ai.cloud
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: {name: livekit, port: {name: http}}

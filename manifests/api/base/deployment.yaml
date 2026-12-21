@@ -67,6 +67,17 @@ spec:
             - {name: MOCK_FALL_ENABLED, value: "true"}
             - name: DISCORD_119_WEBHOOK_URL
               valueFrom: {secretKeyRef: {name: discord-mock119, key: DISCORD_119_WEBHOOK_URL}}
+            # 실시간 영상(#185, infra/SPEC-livekit.md). 서버가 부르는 주소와 앱이 접속하는 주소가 다름
+            - {name: LIVEKIT_URL, value: "ws://livekit.media.svc.cluster.local:7880"}
+            - {name: LIVEKIT_PUBLIC_URL, value: "wss://media.carenote-ai.cloud"}
+            - name: LIVEKIT_API_KEY
+              valueFrom: {secretKeyRef: {name: livekit-api, key: LIVEKIT_API_KEY}}
+            - name: LIVEKIT_API_SECRET
+              valueFrom: {secretKeyRef: {name: livekit-api, key: LIVEKIT_API_SECRET}}
+            # 끊긴 감지 폰에 FCM CHECK_STATE(ai-care-service #1004). 키 파일은 worker-emergency 앱의 Secret fcm-sa 를 같이 씀
+            # optional: Secret 이 없어도 Pod 는 뜨고, 파일이 없으면 api 가 경고 후 기록만 남김(device-push.ts)
+            - {name: PUSH_PROVIDER, value: fcm}
+            - {name: GOOGLE_APPLICATION_CREDENTIALS, value: /etc/fcm/service-account.json}
             # 보고서 질문 챗봇(ai-care-service #167). API가 LiteLLM을 직접 부르는 유일한 자리입니다.
             # 없으면 질문마다 "지금 답할 수 없습니다"(LLM_UNAVAILABLE)로 답함. 가상 키(ai-care/litellm/worker-key)는 report 와 embedding 모델을 허용해야 함
             - {name: LLM_PROVIDER, value: litellm}
@@ -106,9 +117,11 @@ spec:
           volumeMounts:
             - {name: rds-ca, mountPath: /etc/rds-ca, readOnly: true}
             - {name: tmp, mountPath: /tmp}
+            - {name: fcm-sa, mountPath: /etc/fcm, readOnly: true}
       volumes:
         - {name: rds-ca, configMap: {name: rds-ca}}
         - {name: tmp, emptyDir: {}}
+        - {name: fcm-sa, secret: {secretName: fcm-sa, optional: true}}
 ---
 # 노드 비우기(drain)·업그레이드 때도 최소 1개는 남김(설계 3.18)
 apiVersion: policy/v1

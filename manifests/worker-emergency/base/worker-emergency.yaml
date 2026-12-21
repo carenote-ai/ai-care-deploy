@@ -75,6 +75,13 @@ spec:
             - {name: MOCK_119_PROVIDER, value: discord}
             - name: DISCORD_119_WEBHOOK_URL
               valueFrom: {secretKeyRef: {name: discord-mock119, key: DISCORD_119_WEBHOOK_URL}}
+            # 실시간 영상(#185, infra/SPEC-livekit.md). 사건이 끝나거나 만료되면 영상 방을 지움(LIVE_ROOM_CLOSE)
+            - {name: LIVEKIT_URL, value: "ws://livekit.media.svc.cluster.local:7880"}
+            - {name: LIVEKIT_PUBLIC_URL, value: "wss://media.carenote-ai.cloud"}
+            - name: LIVEKIT_API_KEY
+              valueFrom: {secretKeyRef: {name: livekit-api, key: LIVEKIT_API_KEY}}
+            - name: LIVEKIT_API_SECRET
+              valueFrom: {secretKeyRef: {name: livekit-api, key: LIVEKIT_API_SECRET}}
           ports:
             - name: http
               containerPort: 3001
