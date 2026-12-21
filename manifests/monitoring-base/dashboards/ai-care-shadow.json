@@ -1,0 +1,536 @@
+{
+  "uid": "ai-care-shadow",
+  "title": "ai-care 섀도 판정",
+  "tags": [
+    "ai-care",
+    "mlops"
+  ],
+  "timezone": "Asia/Seoul",
+  "editable": false,
+  "schemaVersion": 41,
+  "version": 1,
+  "refresh": "",
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "description": "섀도 판정과 담당자 결과 분류 비교(ai-care-service #203 8번, 뷰 ml_shadow_eval #1051). 데이터소스 Aicare(grafana_ro). Git(ai-care-deploy)에서 관리, 화면에서 고친 내용은 저장되지 않음",
+  "templating": {
+    "list": [
+      {
+        "name": "kind",
+        "label": "구분",
+        "type": "custom",
+        "query": "실제 : real,연출·모의 : staged,전체 : all",
+        "current": {
+          "text": "실제",
+          "value": "real"
+        },
+        "options": [],
+        "multi": false,
+        "includeAll": false
+      },
+      {
+        "name": "model",
+        "label": "모델 버전",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "aicare"
+        },
+        "refresh": 2,
+        "sort": 0,
+        "definition": "SELECT DISTINCT model_version FROM ml_shadow_eval WHERE model_version IS NOT NULL ORDER BY 1 DESC",
+        "query": "SELECT DISTINCT model_version FROM ml_shadow_eval WHERE model_version IS NOT NULL ORDER BY 1 DESC",
+        "multi": false,
+        "includeAll": false
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "요약 (명세 08 F-AI-03 4번)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "위험한 놓침 건수",
+      "description": "모델은 오탐이라는데 담당자 라벨은 실제 낙상(REAL_FALL). 가장 중요하게 봄. 1건 이상이면 빨강",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "aicare"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 5,
+        "x": 0,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "aicare"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) FILTER (WHERE outcome = 'REAL_FALL' AND NOT predicted_fall) AS \"위험한 놓침\"\nFROM ml_shadow_eval WHERE $__timeFilter(detected_at)\n  AND ('${kind}' = 'all'\n       OR ('${kind}' = 'real' AND NOT is_test AND NOT is_mock)\n       OR ('${kind}' = 'staged' AND (is_test OR is_mock)))\n  AND (model_version = '${model}' OR model_version IS NULL) AND skip_reason IS NULL AND predicted_fall IS NOT NULL AND outcome IN ('REAL_FALL','FALSE_ALARM')"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "위험한 놓침 비율",
+      "description": "실제 낙상 중 모델이 오탐이라 한 비율. 교체 게이트 기준 ai.max_dangerous_miss_rate 5%",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "aicare"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 5,
+        "x": 5,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "aicare"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT 100.0 * count(*) FILTER (WHERE NOT predicted_fall) / nullif(count(*), 0) AS \"위험한 놓침 비율\"\nFROM ml_shadow_eval WHERE $__timeFilter(detected_at)\n  AND ('${kind}' = 'all'\n       OR ('${kind}' = 'real' AND NOT is_test AND NOT is_mock)\n       OR ('${kind}' = 'staged' AND (is_test OR is_mock)))\n  AND (model_version = '${model}' OR model_version IS NULL) AND skip_reason IS NULL AND predicted_fall IS NOT NULL AND outcome IN ('REAL_FALL','FALSE_ALARM') AND outcome = 'REAL_FALL'"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "전체 일치율",
+      "description": "판정했고 라벨이 REAL_FALL·FALSE_ALARM 인 사건 중 판정과 라벨이 같은 비율",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "aicare"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 10,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "aicare"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT 100.0 * count(*) FILTER (WHERE (predicted_fall = (outcome = 'REAL_FALL'))) / nullif(count(*), 0) AS \"전체 일치율\"\nFROM ml_shadow_eval WHERE $__timeFilter(detected_at)\n  AND ('${kind}' = 'all'\n       OR ('${kind}' = 'real' AND NOT is_test AND NOT is_mock)\n       OR ('${kind}' = 'staged' AND (is_test OR is_mock)))\n  AND (model_version = '${model}' OR model_version IS NULL) AND skip_reason IS NULL AND predicted_fall IS NOT NULL AND outcome IN ('REAL_FALL','FALSE_ALARM')"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "상태별 건수",
+      "description": "비교됨: 판정과 라벨이 모두 있음. 판정 대기: 아직 ml-shadow 가 판정 안 함(매시 5분). 건너뜀: NO_Z·LOW_FPS 등. 모의 낙상은 판정하지 않음",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "aicare"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 10,
+        "x": 14,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "aicare"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) FILTER (WHERE skip_reason IS NULL AND predicted_fall IS NOT NULL AND outcome IN ('REAL_FALL','FALSE_ALARM')) AS \"비교됨\",\n       count(*) FILTER (WHERE model_version IS NULL AND NOT is_mock) AS \"판정 대기\",\n       count(*) FILTER (WHERE skip_reason IS NOT NULL) AS \"판정 건너뜀\",\n       count(*) FILTER (WHERE outcome IS NULL) AS \"라벨 대기\",\n       count(*) FILTER (WHERE is_mock) AS \"모의 낙상(판정 안 함)\"\nFROM ml_shadow_eval WHERE $__timeFilter(detected_at)\n  AND ('${kind}' = 'all'\n       OR ('${kind}' = 'real' AND NOT is_test AND NOT is_mock)\n       OR ('${kind}' = 'staged' AND (is_test OR is_mock)))\n  AND (model_version = '${model}' OR model_version IS NULL)"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "row",
+      "title": "나눠 보기",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 6
+      },
+      "panels": []
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "라벨별 일치율",
+      "description": "REAL_FALL = 실제 낙상, FALSE_ALARM = 오탐",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "aicare"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 8,
+        "x": 0,
+        "y": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "aicare"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT coalesce(outcome, '(없음)') AS \"라벨\",\n       count(*) AS \"판정 건수\",\n       count(*) FILTER (WHERE (predicted_fall = (outcome = 'REAL_FALL'))) AS \"일치\",\n       round(100.0 * count(*) FILTER (WHERE (predicted_fall = (outcome = 'REAL_FALL'))) / nullif(count(*), 0), 1) AS \"일치율 %\"\nFROM ml_shadow_eval\nWHERE $__timeFilter(detected_at)\n  AND ('${kind}' = 'all'\n       OR ('${kind}' = 'real' AND NOT is_test AND NOT is_mock)\n       OR ('${kind}' = 'staged' AND (is_test OR is_mock)))\n  AND (model_version = '${model}' OR model_version IS NULL) AND skip_reason IS NULL AND predicted_fall IS NOT NULL AND outcome IN ('REAL_FALL','FALSE_ALARM')\nGROUP BY 1 ORDER BY 2 DESC"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "오탐 사유별 일치율",
+      "description": "라벨이 FALSE_ALARM 인 사건만",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "aicare"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 8,
+        "x": 8,
+        "y": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "aicare"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT coalesce(false_alarm_reason, '(없음)') AS \"오탐 사유\",\n       count(*) AS \"판정 건수\",\n       count(*) FILTER (WHERE (predicted_fall = (outcome = 'REAL_FALL'))) AS \"일치\",\n       round(100.0 * count(*) FILTER (WHERE (predicted_fall = (outcome = 'REAL_FALL'))) / nullif(count(*), 0), 1) AS \"일치율 %\"\nFROM ml_shadow_eval\nWHERE $__timeFilter(detected_at)\n  AND ('${kind}' = 'all'\n       OR ('${kind}' = 'real' AND NOT is_test AND NOT is_mock)\n       OR ('${kind}' = 'staged' AND (is_test OR is_mock)))\n  AND (model_version = '${model}' OR model_version IS NULL) AND skip_reason IS NULL AND predicted_fall IS NOT NULL AND outcome IN ('REAL_FALL','FALSE_ALARM') AND outcome = 'FALSE_ALARM'\nGROUP BY 1 ORDER BY 2 DESC"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "종료 수단별 일치율",
+      "description": "화면만 보고, 전화, 방문 등",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "aicare"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 8,
+        "x": 16,
+        "y": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "aicare"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT coalesce(close_method, '(없음)') AS \"종료 수단\",\n       count(*) AS \"판정 건수\",\n       count(*) FILTER (WHERE (predicted_fall = (outcome = 'REAL_FALL'))) AS \"일치\",\n       round(100.0 * count(*) FILTER (WHERE (predicted_fall = (outcome = 'REAL_FALL'))) / nullif(count(*), 0), 1) AS \"일치율 %\"\nFROM ml_shadow_eval\nWHERE $__timeFilter(detected_at)\n  AND ('${kind}' = 'all'\n       OR ('${kind}' = 'real' AND NOT is_test AND NOT is_mock)\n       OR ('${kind}' = 'staged' AND (is_test OR is_mock)))\n  AND (model_version = '${model}' OR model_version IS NULL) AND skip_reason IS NULL AND predicted_fall IS NOT NULL AND outcome IN ('REAL_FALL','FALSE_ALARM')\nGROUP BY 1 ORDER BY 2 DESC"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "규칙 점수와 비교",
+      "description": "라벨별 규칙 기반 의심 점수 평균과 모델 낙상 확률 평균",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "aicare"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 24,
+        "x": 0,
+        "y": 13
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "aicare"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT outcome AS \"라벨\",\n       count(*) AS \"판정 건수\",\n       round(avg(score)::numeric, 1) AS \"규칙 의심 점수 평균\",\n       round(avg(fall_prob)::numeric * 100, 1) AS \"모델 낙상 확률 평균 %\",\n       count(*) FILTER (WHERE predicted_fall) AS \"모델이 낙상이라 함\"\nFROM ml_shadow_eval WHERE $__timeFilter(detected_at)\n  AND ('${kind}' = 'all'\n       OR ('${kind}' = 'real' AND NOT is_test AND NOT is_mock)\n       OR ('${kind}' = 'staged' AND (is_test OR is_mock)))\n  AND (model_version = '${model}' OR model_version IS NULL) AND skip_reason IS NULL AND predicted_fall IS NOT NULL AND outcome IN ('REAL_FALL','FALSE_ALARM')\nGROUP BY 1 ORDER BY 1 DESC"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "row",
+      "title": "사건별 판정과 담당자 결과 분류",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 18
+      },
+      "panels": []
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "사건별 판정·라벨",
+      "description": "같은 사건을 모델 버전마다 판정하면 버전마다 한 줄(위 모델 버전 선택으로 거름). 대상자·담당자 정보는 뷰에 없음",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "aicare"
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 19
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "aicare"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT detected_at AS \"감지 시각\", display_no AS \"사건 번호\", start_type AS \"시작\",\n       CASE WHEN is_mock THEN '모의' WHEN is_test THEN '연출' ELSE '실제' END AS \"구분\",\n       score AS \"규칙 점수\", outcome AS \"라벨\", false_alarm_reason AS \"오탐 사유\", close_method AS \"종료 수단\",\n       model_version AS \"모델 버전\", round((fall_prob * 100)::numeric, 1) AS \"낙상 확률 %\",\n       CASE WHEN predicted_fall THEN '낙상' WHEN predicted_fall = false THEN '오탐' END AS \"판정\",\n       skip_reason AS \"건너뜀\",\n       CASE WHEN NOT coalesce((skip_reason IS NULL AND predicted_fall IS NOT NULL AND outcome IN ('REAL_FALL','FALSE_ALARM')), false) THEN NULL\n            WHEN outcome = 'REAL_FALL' AND NOT predicted_fall THEN '위험한 놓침'\n            WHEN (predicted_fall = (outcome = 'REAL_FALL')) THEN '일치' ELSE '불일치' END AS \"비교\"\nFROM ml_shadow_eval WHERE $__timeFilter(detected_at)\n  AND ('${kind}' = 'all'\n       OR ('${kind}' = 'real' AND NOT is_test AND NOT is_mock)\n       OR ('${kind}' = 'staged' AND (is_test OR is_mock)))\n  AND (model_version = '${model}' OR model_version IS NULL)\nORDER BY detected_at DESC LIMIT 500"
+        }
+      ]
+    }
+  ]
+}

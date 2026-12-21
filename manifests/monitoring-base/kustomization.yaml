@@ -15,3 +15,12 @@ configMapGenerator:
       disableNameSuffixHash: true
       labels:
         grafana_dashboard: "1"
+  # 섀도 판정과 담당자 결과 분류 비교(ai-care-service #203 8번). 데이터소스 Aicare(grafana_ro, 뷰 ml_shadow_eval)
+  - name: grafana-dashboard-ai-care-shadow
+    namespace: monitoring
+    files:
+      - dashboards/ai-care-shadow.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"
