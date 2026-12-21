@@ -16,6 +16,8 @@ spec:
       labels: {app: livekit}
     spec:
       hostNetwork: true
+      # Service 이름이 livekit 이라 k8s 가 LIVEKIT_PORT=tcp://… 를 넣고, LiveKit 이 이를 포트 설정으로 읽어 시작 실패(12/21)
+      enableServiceLinks: false
       dnsPolicy: ClusterFirstWithHostNet
       automountServiceAccountToken: false
       nodeSelector: {workload: media}
