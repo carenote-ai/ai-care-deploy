@@ -67,6 +67,19 @@ spec:
             - {name: MOCK_FALL_ENABLED, value: "true"}
             - name: DISCORD_119_WEBHOOK_URL
               valueFrom: {secretKeyRef: {name: discord-mock119, key: DISCORD_119_WEBHOOK_URL}}
+            # 보고서 질문 챗봇(ai-care-service #167). API가 LiteLLM을 직접 부르는 유일한 자리입니다.
+            # 없으면 질문마다 "지금 답할 수 없습니다"(LLM_UNAVAILABLE)로 답함. 가상 키(ai-care/litellm/worker-key)는 report 와 embedding 모델을 허용해야 함
+            - {name: LLM_PROVIDER, value: litellm}
+            - {name: LLM_BASE_URL, value: "http://litellm.llm.svc.cluster.local:4000/v1"}
+            - {name: LLM_MODEL, value: report}   # 챗봇 전용 별칭이 생기면 LLM_CHAT_MODEL 로 따로 지정
+            - name: LLM_API_KEY
+              valueFrom: {secretKeyRef: {name: litellm-api, key: LLM_API_KEY}}
+            # 질문 검색의 임베딩. 정기 워커의 보고서 색인과 같은 모델이어야 검색됨
+            - {name: EMBEDDING_PROVIDER, value: litellm}
+            - {name: EMBEDDING_MODEL, value: embedding}   # LiteLLM 별칭(Titan V2, manifests/litellm/base/config.yaml)
+            # 가명 처리 키. 정기 워커와 같은 값이어야 색인과 질문의 가명 표기가 맞음. 값이 없으면 Pod 는 뜨되 질문에 답하지 못하고 경고만 남김
+            - name: PSEUDONYM_HMAC_KEY
+              valueFrom: {secretKeyRef: {name: pseudonym-hmac-api, key: PSEUDONYM_HMAC_KEY, optional: true}}
           ports:
             - name: http
               containerPort: 3000
