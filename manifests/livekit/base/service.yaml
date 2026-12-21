@@ -1,0 +1,10 @@
+# 클러스터 안 주소 ws://livekit.media.svc.cluster.local:7880 (api 토큰·webhook 설정, worker-emergency 방 지우기)
+apiVersion: v1
+kind: Service
+metadata:
+  name: livekit
+  namespace: media
+spec:
+  selector: {app: livekit}
+  ports:
+    - {name: http, port: 7880, targetPort: http}

@@ -1,0 +1,51 @@
+# media 노드(public 서브넷, 공인 IP) 1대에 hostNetwork 로 띄움. 노드 포트 7881/TCP·7882/UDP 를 그대로 씀
+# 녹화(Egress)는 설치하지 않음 = 영상 저장 불가(인프라 3.20.3)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: livekit
+  namespace: media
+spec:
+  replicas: 1
+  # 노드 1대에 hostNetwork 포트를 쓰므로 새 Pod 는 이전 Pod 가 내려간 뒤 뜸
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: livekit}
+  template:
+    metadata:
+      labels: {app: livekit}
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      automountServiceAccountToken: false
+      nodeSelector: {workload: media}
+      tolerations:
+        - {key: dedicated, operator: Equal, value: media, effect: NoSchedule}
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: livekit
+          image: livekit/livekit-server:v1.13.11   # 로컬 compose 와 같은 버전
+          args: ["--config", "/etc/livekit/config.yaml"]
+          ports:
+            - {name: http, containerPort: 7880}
+            - {name: rtc-tcp, containerPort: 7881}
+            - {name: rtc-udp, containerPort: 7882, protocol: UDP}
+          readinessProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 500m, memory: 512Mi}
+            limits: {memory: 1Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: config, mountPath: /etc/livekit, readOnly: true}
+      volumes:
+        - name: config
+          secret: {secretName: livekit-config}
