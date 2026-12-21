@@ -145,6 +145,9 @@ grafana:
     # Grafana 알림 연락처(monitoring-base/grafana-alerting.yaml)가 $DISCORD_OPS_WEBHOOK_URL 로 읽음. 주소는 Git 에 쓰지 않음
     DISCORD_OPS_WEBHOOK_URL:
       secretKeyRef: {name: discord-ops-webhook, key: url}
+    # 섀도 판정 데이터소스(아래 Aicare)의 grafana_ro 비밀번호. ESO → Secret grafana-ro-db(monitoring-base/grafana-secrets.yaml)
+    GRAFANA_RO_DB_PASSWORD:
+      secretKeyRef: {name: grafana-ro-db, key: password}
   grafana.ini:
     server:
       root_url: https://grafana.carenote-ai.cloud
@@ -174,6 +177,20 @@ grafana:
       jsonData:
         authType: default
         defaultRegion: ap-northeast-2
+    # 섀도 판정 대시보드(ai-care-service #203 8번, #1051). 읽기 계정 grafana_ro 는 앱 마이그레이션이 GRANT 한 뷰·표만 SELECT(지금 shadow_predictions)
+    - name: Aicare
+      type: grafana-postgresql-datasource
+      uid: aicare
+      url: ai-care.c3qcqqcemzv7.ap-northeast-2.rds.amazonaws.com:5432
+      user: grafana_ro
+      access: proxy
+      editable: false
+      jsonData:
+        database: aicare
+        sslmode: require
+        maxOpenConns: 2   # 대시보드 조회만. 운영 DB 연결을 많이 잡지 않음
+      secureJsonData:
+        password: $GRAFANA_RO_DB_PASSWORD
   resources:
     requests: {cpu: 50m, memory: 192Mi}
     # 12/15: 평소 사용량이 337Mi(한도 384Mi의 88%)라 대시보드 조회가 몰리면 readiness 실패 → 503. 512Mi 로 올림
