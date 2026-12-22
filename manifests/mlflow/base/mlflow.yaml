@@ -50,6 +50,9 @@ spec:
             - {name: AWS_REGION, value: ap-northeast-2}
             - {name: AWS_DEFAULT_REGION, value: ap-northeast-2}
             - {name: HOME, value: /tmp}
+            # DB 연결을 쓰고 바로 닫음. 기본 풀은 엔진마다 최대 15개를 열고 5개를 계속 쥠
+            # 풀 크기(POOL_SIZE)를 줄이면 안 됨: 요청 하나가 연결을 겹쳐 써서 동시 4건에도 30초씩 멈춤(12/22 로컬 확인). 상한은 db-init 의 계정 한도
+            - {name: MLFLOW_SQLALCHEMYSTORE_POOLCLASS, value: NullPool}
             - name: MLFLOW_ARTIFACTS_DESTINATION   # s3://<models 버킷>/mlflow (계정 ID 포함, Terraform 이 만든 ConfigMap)
               valueFrom: {configMapKeyRef: {name: aws-endpoints, key: MLFLOW_ARTIFACTS_DESTINATION}}
             - name: MLFLOW_BACKEND_STORE_URI
