@@ -169,6 +169,27 @@ grafana:
       uid: loki
       url: http://loki.monitoring.svc:3100
       access: proxy
+      # 로그의 traceId 를 누르면 같은 값(app.trace_id)을 가진 트레이스를 Tempo 에서 찾음. $$ 는 프로비저닝의 $ 표기
+      jsonData:
+        derivedFields:
+          - name: traceId
+            matcherRegex: '"traceId":"([^"]+)"'
+            datasourceUid: tempo
+            url: '{ span.app.trace_id = "$${__value.raw}" }'
+            urlDisplayLabel: 트레이스 보기
+    - name: Tempo
+      type: tempo
+      uid: tempo
+      url: http://tempo.monitoring.svc:3200
+      access: proxy
+      jsonData:
+        # 구간에서 같은 traceId 의 앱 로그로 이동
+        tracesToLogsV2:
+          datasourceUid: loki
+          spanStartTimeShift: "-5m"
+          spanEndTimeShift: "5m"
+          customQuery: true
+          query: '{namespace="app"} |= "$${__span.tags["app.trace_id"]}"'
     # ALB·SQS·RDS 지표(SPEC-observability 단계 2). 자격 증명은 Pod Identity(monitoring/grafana) → IAM 정책 grafana(CloudWatch 읽기)
     - name: CloudWatch
       type: cloudwatch
