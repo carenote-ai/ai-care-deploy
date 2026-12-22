@@ -49,4 +49,5 @@ litellm_settings:
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
   database_url: os.environ/DATABASE_URL
+  database_connection_pool_limit: 3   # Pod 당 DB 연결 최대(기본 10). RDS 연결 한도를 앱과 나눠 씀. 로컬에서 동시 30건도 10과 속도 같음(12/22)
   store_prompts_in_spend_logs: false   # 호출 기록에 입력·출력(건강 정보)을 남기지 않음. 모델·토큰·지연만

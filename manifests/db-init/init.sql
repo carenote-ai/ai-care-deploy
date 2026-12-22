@@ -48,6 +48,8 @@ REVOKE CONNECT ON DATABASE litellm FROM PUBLIC;
 GRANT CONNECT, TEMPORARY ON DATABASE litellm TO litellm;
 SELECT 'CREATE ROLE mlflow LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'mlflow')\gexec
 ALTER ROLE mlflow WITH LOGIN PASSWORD :'mlflow_pw';
+-- MLflow 가 RDS 연결(max_connections 79)을 많이 잡아 앱이 못 붙는 일을 막음. 8개면 동시 요청 4건, 넘으면 MLflow 요청만 503
+ALTER ROLE mlflow CONNECTION LIMIT 8;
 SELECT 'CREATE DATABASE mlflow' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'mlflow')\gexec
 REVOKE CONNECT ON DATABASE mlflow FROM PUBLIC;
 GRANT CONNECT, TEMPORARY ON DATABASE mlflow TO mlflow;
