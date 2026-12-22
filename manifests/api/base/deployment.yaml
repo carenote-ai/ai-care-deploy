@@ -62,6 +62,10 @@ spec:
             - {name: NODE_EXTRA_CA_CERTS, value: /etc/rds-ca/rds-ca.pem}
             - name: DB_URL
               valueFrom: {secretKeyRef: {name: app-db, key: DB_URL}}
+            # DB 연결 풀 최대(Pod 당). 기본값 10. RDS max_connections 79 를 여러 서비스가 나눠 씀(ai-care-service PR 1140 의 권장값)
+            # DB_POOL_MAX 는 요청 처리, DB_OUTBOX_POOL_MAX 는 아웃박스(낙상 저장·조치 포함). 아웃박스는 2보다 줄이지 않음
+            - {name: DB_POOL_MAX, value: "5"}
+            - {name: DB_OUTBOX_POOL_MAX, value: "2"}
             - name: AUTH_JWT_SECRET
               valueFrom: {secretKeyRef: {name: auth-jwt, key: AUTH_JWT_SECRET}}
             # ElastiCache Valkey(12/15). 주소는 Terraform ConfigMap, 비밀번호는 redis-auth. 위에 정의한 변수만 $(…)로 펼쳐짐
