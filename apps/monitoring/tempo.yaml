@@ -1,0 +1,34 @@
+# tempo: Helm 차트(외부) + 이 저장소의 charts-values/tempo/values.yaml (multi-source)
+# 트레이스 저장(단일 실행, S3 obs, 보존 14일). 차트는 grafana/helm-charts 에서 지원이 끝나 grafana-community 로 옮겨짐
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tempo
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://grafana-community.github.io/helm-charts
+      chart: tempo
+      targetRevision: 3.2.2   # 버전 고정. 올릴 때만 PR로 바꿈
+      helm:
+        releaseName: tempo
+        valueFiles:
+          - $values/charts-values/tempo/values.yaml
+    - repoURL: https://github.com/carenote-ai/ai-care-deploy.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false   # 네임스페이스는 namespaces 앱이 만듦
+      - ServerSideApply=true

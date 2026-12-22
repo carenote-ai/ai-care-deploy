@@ -5,4 +5,5 @@ resources:
   - monitoring-base.yaml
   - kube-prometheus-stack.yaml
   - loki.yaml
+  - tempo.yaml
   - alloy.yaml

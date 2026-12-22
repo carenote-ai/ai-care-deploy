@@ -1,0 +1,42 @@
+# tempo 3.2.2 (Tempo 3.1.2, 인프라 3.15-b). 단일 실행 모드(Kafka 없음), 트레이스는 S3 obs 의 tempo/ 아래에 14일 보존
+serviceAccount:
+  create: true
+  name: tempo   # Pod Identity 표(monitoring/tempo)와 같아야 함. S3 obs 읽기·쓰기
+
+tempo:
+  reportingEnabled: false   # 사용 통계를 외부로 보내지 않음
+  retention: 336h   # 14일(버킷 수명 주기와 같음)
+  storage:
+    trace:
+      backend: s3
+      s3:
+        # 버킷 이름(계정 ID 포함)은 Terraform 이 만든 ConfigMap aws-endpoints 에서 읽음(-config.expand-env)
+        bucket: ${S3_OBS_BUCKET}
+        prefix: tempo   # 같은 버킷의 Loki 와 나눔
+        endpoint: s3.ap-northeast-2.amazonaws.com
+        region: ap-northeast-2
+      local: null
+      wal:
+        path: /var/tempo/wal
+  extraArgs:
+    config.expand-env: "true"
+  extraEnvFrom:
+    - configMapRef:
+        name: aws-endpoints
+  # 기본 StorageClass 가 없어 PVC 를 쓰지 않음(WAL 은 emptyDir). 재시작하면 S3 에 아직 안 올라간 트레이스는 잃을 수 있음
+  extraVolumeMounts:
+    - name: data
+      mountPath: /var/tempo
+  resources:
+    requests: {cpu: 25m, memory: 256Mi}
+    limits: {memory: 512Mi}
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities: {drop: [ALL]}
+
+persistence:
+  enabled: false
+extraVolumes:
+  - name: data
+    emptyDir: {}

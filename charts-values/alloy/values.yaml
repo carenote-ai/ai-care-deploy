@@ -1,5 +1,8 @@
 # alloy 1.16.0 (인프라 3.15-b). DaemonSet: 자기 노드의 Pod 로그 파일(/var/log/pods)을 읽어 Loki 로 보냄
+# 앱이 보낸 트레이스(OTLP HTTP 4318)를 받아 Tempo 로 보냄. 앱은 http://alloy.monitoring.svc:4318 로 보냄
 alloy:
+  extraPorts:
+    - {name: otlp-http, port: 4318, targetPort: 4318, protocol: TCP}
   mounts:
     varlog: true   # 노드의 /var/log 를 읽기 전용으로 붙임
   resources:
@@ -60,6 +63,31 @@ alloy:
       loki.write "default" {
         endpoint {
           url = "http://loki.monitoring.svc:3100/loki/api/v1/push"
+        }
+      }
+
+      // 트레이스: 앱(OTLP HTTP) → 묶음 → Tempo(OTLP gRPC)
+      otelcol.receiver.otlp "default" {
+        http {
+          endpoint = "0.0.0.0:4318"
+        }
+        output {
+          traces = [otelcol.processor.batch.default.input]
+        }
+      }
+
+      otelcol.processor.batch "default" {
+        output {
+          traces = [otelcol.exporter.otlp.tempo.input]
+        }
+      }
+
+      otelcol.exporter.otlp "tempo" {
+        client {
+          endpoint = "tempo.monitoring.svc:4317"
+          tls {
+            insecure = true
+          }
         }
       }
 
