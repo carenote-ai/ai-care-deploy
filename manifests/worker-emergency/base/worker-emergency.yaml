@@ -58,6 +58,9 @@ spec:
             - {name: WORKER_QUEUES, value: emergency}
             - {name: WORKER_PORT, value: "3001"}
             - {name: LOG_LEVEL, value: info}
+            # 트레이스(OTLP HTTP) → Alloy → Tempo(인프라 3.15-b). 주소가 있을 때만 계측이 켜짐. 못 보내면 버리고 처리는 계속함
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://alloy.monitoring.svc.cluster.local:4318"}
+            - {name: OTEL_EXPORTER_OTLP_TIMEOUT, value: "3000"}   # ms. 종료할 때 오래 붙잡지 않게
             - {name: AWS_REGION, value: ap-northeast-2}
             - {name: PUSH_PROVIDER, value: fcm}
             - {name: GOOGLE_APPLICATION_CREDENTIALS, value: /etc/fcm/service-account.json}   # 파일이 없으면 워커가 경고 후 기록 발송기로 동작
