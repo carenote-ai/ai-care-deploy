@@ -1,4 +1,4 @@
-# api 은 ALB 에서만 받음(ai-care-service #899·#873). 기본 거부는 namespaces/app.yaml
+# api 은 ALB 와 Prometheus(/metrics) 에서만 받음(ai-care-service #899·#873). 기본 거부는 namespaces/app.yaml
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -14,3 +14,7 @@ spec:
         # ALB(IP 대상)는 public 서브넷에 있음(ephemeral network). ALB 상태 확인도 같은 출처
         - ipBlock: {cidr: 10.0.0.0/20}
         - ipBlock: {cidr: 10.0.16.0/20}
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: monitoring}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: prometheus}

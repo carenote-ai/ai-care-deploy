@@ -10,7 +10,7 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "1"   # 마이그레이션 Job(wave 0) 성공 뒤
 spec:
-  # 설계 3.18 은 KEDA 2~4. 우선 고정 2(실시간은 Redis pub/sub 이라 여러 대 가능)
+  # 시작값. 그 뒤에는 KEDA 가 2~4 로 정함(scaled-object.yaml). 실시간은 Redis pub/sub 이라 여러 대 가능
   replicas: 2
   selector:
     matchLabels:

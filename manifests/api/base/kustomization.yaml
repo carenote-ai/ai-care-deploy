@@ -7,6 +7,8 @@ resources:
   - migrate-job.yaml
   - seed-demo.yaml   # 운영 시연 계정·데이터(PR #411). 손으로만 실행하는 멈춘 CronJob
   - deployment.yaml
+  - scaled-object.yaml
+  - pod-monitor.yaml
   - service.yaml
   - ingress.yaml
 # RDS 서버 인증서 확인용 CA(공개 인증서, ap-northeast-2 번들). DB_URL 이 sslmode=verify-full 이라 Node 기본 CA 목록에 이것을 더함(NODE_EXTRA_CA_CERTS)

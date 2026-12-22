@@ -1,0 +1,45 @@
+# API 를 2~4개로 늘이고 줄임(인프라 3.18). 세 기준 중 가장 많이 필요한 값을 씀
+# 연결 수·요청 수는 Prometheus(pod-monitor.yaml 이 모음)에서 읽음. 상태 확인·지표 요청은 세지 않음
+# Deployment 의 replicas 는 클러스터를 새로 만들 때의 시작값(2). 그 뒤에는 KEDA 가 정하고 ArgoCD 는 차이를 무시(apps/services/api.yaml)
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: api
+  namespace: app
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"   # Deployment(wave 1) 뒤
+spec:
+  scaleTargetRef:
+    name: api
+  minReplicaCount: 2
+  maxReplicaCount: 4
+  # Prometheus 를 3번 연속 못 읽으면 지금 개수를 유지하되 2개 밑으로 내려가지 않음(Prometheus 는 이중화하지 않음)
+  fallback:
+    failureThreshold: 3
+    replicas: 2
+    behavior: currentReplicasIfHigher
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 300   # 5분 지켜본 뒤
+          policies:
+            - {type: Pods, value: 1, periodSeconds: 60}   # 1개씩. 줄어든 Pod 의 WebSocket 은 앱이 다시 연결
+  triggers:
+    - type: prometheus
+      metricType: AverageValue
+      metadata:
+        serverAddress: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
+        query: sum(ws_active_connections{namespace="app", pod=~"api-.*"})
+        threshold: "200"   # Pod 1개당 WebSocket 연결 수(설계 3.18)
+    - type: prometheus
+      metricType: AverageValue
+      metadata:
+        serverAddress: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
+        query: sum(rate(http_requests_total{namespace="app", pod=~"api-.*", route!~"/ready|/health|/metrics"}[2m]))
+        threshold: "50"   # Pod 1개당 초당 요청 수. 출발값, 부하 시험 뒤 조정
+    # requests(60m)가 작아 사용률(%)로 잡으면 가벼운 부하에도 늘어남 → 평균 사용량으로 잡음. 출발값
+    - type: cpu
+      metricType: AverageValue
+      metadata:
+        value: 300m
