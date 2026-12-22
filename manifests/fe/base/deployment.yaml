@@ -25,6 +25,15 @@ spec:
               podAffinityTerm:
                 labelSelector: {matchLabels: {app: fe}}
                 topologyKey: kubernetes.io/hostname
+      # AZ(2a·2c)마다 1개씩(인프라 3.2). 한 AZ가 멈추거나 drain 되면 그 노드의 taint 때문에 그 AZ는 세지 않아(Honor) 남은 AZ에 다시 뜸
+      # matchLabelKeys: 같은 버전 Pod 끼리만 셈(롤아웃 중 지워질 예전 Pod 를 세지 않게)
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
+          matchLabelKeys: [pod-template-hash]
+          labelSelector: {matchLabels: {app: fe}}
       securityContext:
         runAsNonRoot: true
         runAsUser: 101    # 이미지의 nginx 사용자
