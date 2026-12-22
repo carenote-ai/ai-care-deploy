@@ -37,6 +37,8 @@ spec:
             - {name: WORKER_QUEUES, value: report}   # S3_BUCKET 이 없으면 켜지지 않음(required)
             - {name: WORKER_PORT, value: "3001"}
             - {name: LOG_LEVEL, value: info}
+            # 루트 파일 시스템이 읽기 전용이라 홈(/home/node)에 못 씀. 기관용 PDF 를 만드는 Chromium 은 쓸 수 있는 홈이 없으면 시작하지 못함
+            - {name: HOME, value: /tmp}
             - {name: AWS_REGION, value: ap-northeast-2}
             - {name: FIELD_ENCRYPTION_KMS_KEY_ID, value: alias/ai-care-service}
             - {name: NODE_EXTRA_CA_CERTS, value: /etc/rds-ca/rds-ca.pem}
