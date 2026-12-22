@@ -6,6 +6,12 @@ serviceAccount:
 tempo:
   reportingEnabled: false   # 사용 통계를 외부로 보내지 않음
   retention: 336h   # 14일(버킷 수명 주기와 같음)
+  # 대시보드에서 보존 기간 전체를 볼 수 있게 조회 기간 한도를 늘림(기본: 검색 7일, 집계 24시간)
+  queryFrontend:
+    search:
+      max_duration: 336h
+    metrics:
+      max_duration: 336h
   storage:
     trace:
       backend: s3

@@ -24,3 +24,12 @@ configMapGenerator:
       disableNameSuffixHash: true
       labels:
         grafana_dashboard: "1"
+  # API 사건 저장과 긴급 워커 메시지 처리 트레이스(인프라 3.15-b). 데이터소스 Tempo·Loki
+  - name: grafana-dashboard-ai-care-trace
+    namespace: monitoring
+    files:
+      - dashboards/ai-care-trace.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"
