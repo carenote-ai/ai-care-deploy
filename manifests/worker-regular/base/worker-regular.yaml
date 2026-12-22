@@ -64,6 +64,8 @@ spec:
               valueFrom: {secretKeyRef: {name: pseudonym-hmac, key: PSEUDONYM_HMAC_KEY, optional: true}}
             - name: DB_URL
               valueFrom: {secretKeyRef: {name: app-db, key: DB_URL}}
+            # DB 연결 풀 최대(Pod 당). 기본값 10. RDS max_connections 79 를 여러 서비스가 나눠 씀(ai-care-service PR 1140 의 권장값)
+            - {name: DB_OUTBOX_POOL_MAX, value: "3"}
             # ElastiCache Valkey(12/15). 주소는 Terraform ConfigMap, 비밀번호는 redis-auth. 위에 정의한 변수만 $(…)로 펼쳐짐
             - name: REDIS_HOST
               valueFrom: {configMapKeyRef: {name: aws-endpoints, key: REDIS_HOST}}
