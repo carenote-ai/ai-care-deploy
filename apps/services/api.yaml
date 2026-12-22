@@ -17,6 +17,12 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: app
+  # 개수는 KEDA 가 정함(manifests/api/base/scaled-object.yaml) → 그 값을 되돌리지 않게 replicas 차이는 무시
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: api
+      jsonPointers: [/spec/replicas]
   syncPolicy:
     automated:
       prune: true
@@ -28,3 +34,4 @@ spec:
     syncOptions:
       - CreateNamespace=false   # 네임스페이스는 namespaces 앱이 만듦
       - ServerSideApply=true
+      - RespectIgnoreDifferences=true

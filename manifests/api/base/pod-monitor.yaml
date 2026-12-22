@@ -1,0 +1,11 @@
+# Prometheus 가 api 의 /metrics 를 모음. KEDA(scaled-object.yaml)의 연결 수·요청 수가 여기서 나옴
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: api
+  namespace: app
+spec:
+  selector:
+    matchLabels: {app: api}
+  podMetricsEndpoints:
+    - {port: http, path: /metrics, interval: 30s}
