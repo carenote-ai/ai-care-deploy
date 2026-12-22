@@ -13,4 +13,4 @@ configMapGenerator:
 images:
   - name: worker
     newName: 944296702922.dkr.ecr.ap-northeast-2.amazonaws.com/ai-care/worker
-    newTag: "ef0c171e0c67"
+    newTag: "f4e4f866a182"
