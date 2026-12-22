@@ -37,8 +37,12 @@ spec:
             - {name: WORKER_QUEUES, value: report}   # S3_BUCKET 이 없으면 켜지지 않음(required)
             - {name: WORKER_PORT, value: "3001"}
             - {name: LOG_LEVEL, value: info}
+            # 루트 파일 시스템이 읽기 전용이라 홈(/home/node)에 못 씀. 기관용 PDF 를 만드는 Chromium 은 쓸 수 있는 홈이 없으면 시작하지 못함
+            - {name: HOME, value: /tmp}
             - {name: AWS_REGION, value: ap-northeast-2}
             - {name: FIELD_ENCRYPTION_KMS_KEY_ID, value: alias/ai-care-service}
+            # 기관 보고서 메일의 보내는 주소. IAM 역할이 *@carenote-ai.cloud 만 허용함. SES 샌드박스라 받는 주소도 인증돼 있어야 함
+            - {name: SES_FROM_ADDRESS, value: no-reply@carenote-ai.cloud}
             - {name: NODE_EXTRA_CA_CERTS, value: /etc/rds-ca/rds-ca.pem}
             # envFrom 대신 키를 골라 읽음(긴급 큐 주소는 넣지 않음)
             - name: S3_BUCKET
