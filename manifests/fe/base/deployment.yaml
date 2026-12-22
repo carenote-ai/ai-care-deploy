@@ -56,6 +56,11 @@ spec:
             httpGet: {path: /healthz, port: http}
             initialDelaySeconds: 5
             periodSeconds: 20
+          # 종료 시 ALB 가 이 Pod IP 를 대상에서 빼는 동안 요청을 계속 받음(api 와 같음). 12/22 AZ 시험에서 노드를 비울 때 5건, 재시작할 때 7건 실패함
+          # terminationGracePeriodSeconds 기본 30초 안에 들어가야 함
+          lifecycle:
+            preStop:
+              sleep: {seconds: 15}
           # 12/15: requests 는 최근 3일 사용량(CPU p95·메모리 최대)의 1.5배 이상. 노드 1대가 빠져도 남은 노드에 다 들어가게(KubeCPU/MemoryOvercommit)
           resources:
             requests: {cpu: 10m, memory: 32Mi}
