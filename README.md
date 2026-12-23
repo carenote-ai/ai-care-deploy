@@ -1,7 +1,6 @@
 # ai-care-deploy
 
-Kubernetes 배포 설정(ArgoCD가 읽는 저장소). 설계 근거는 ai-care-service 의 `infra/SPEC-gitops.md`입니다.
-ALB·인증서·DNS 확인용이던 `hello` 앱은 12/11에 지웠습니다(fe·api·Grafana·ArgoCD가 같은 경로를 씀).
+AI 돌봄 서비스의 Kubernetes 배포 설정입니다. ArgoCD가 이 저장소를 읽어 클러스터를 맞춥니다. AWS 리소스(Terraform)와 CI/CD는 [ai-care-service `infra/`](https://github.com/carenote-ai/ai-care-service/tree/main/infra)에 있고, 설계 근거는 그곳의 `SPEC-gitops.md`입니다.
 
 **비밀값(비밀번호, 키, 토큰)은 이 저장소에 절대 넣지 않습니다.** 비밀은 Secrets Manager에 두고 ESO(ExternalSecret)로만 가져옵니다.
 계정 ID, VPC ID, 인증서 ARN은 비밀이 아니어서 적습니다.
@@ -10,12 +9,14 @@ ALB·인증서·DNS 확인용이던 `hello` 앱은 12/11에 지웠습니다(fe·
 
 ```
 root/eks/kustomization.yaml      # 루트 앱이 읽는 곳(EKS): apps/ 전체
-root/kind/kustomization.yaml     # kind 시험용: AWS 연동 앱 4개와 cert-manager 를 뺌
-apps/<묶음>/*.yaml               # ArgoCD Application 1개 = 파일 1개 (+ 묶음별 kustomization.yaml)
+root/kind/kustomization.yaml     # kind 시험용: AWS·ALB·RDS가 필요한 앱을 뺌
+apps/<묶음>/*.yaml               # ArgoCD Application 1개 = 파일 1개. 묶음은 platform, monitoring, services
 charts-values/<앱>/values.yaml   # 외부 Helm 차트 값 (차트 버전은 Application 에 고정)
 manifests/                       # 차트가 아닌 우리 YAML
   namespaces/                    # 네임스페이스 6개 + LimitRange (argocd 제외)
   cluster-secret-store/          # ESO ClusterSecretStore, ArgoCD admin 비밀번호 ExternalSecret
+  monitoring-base/               # Grafana 대시보드·알림 규칙, Prometheus 볼륨, Discord 웹훅 ExternalSecret
+  <서비스>/                      # 서비스별 Deployment, Service, Ingress, KEDA, ExternalSecret 등
 kind/cluster.yaml                # kind 클러스터 (control-plane 1 + worker 1, K8s 1.36)
 ```
 
@@ -28,9 +29,12 @@ kind/cluster.yaml                # kind 클러스터 (control-plane 1 + worker 1
 |---|---|
 | -1 | namespaces |
 | 0 | cert-manager, external-secrets |
-| 1 | aws-load-balancer-controller, cluster-secret-store, external-dns, metrics-server, keda |
-
-(wave 2 argocd-ingress·모니터링, wave 3 redis·litellm 은 이후 단계)
+| 1 | aws-load-balancer-controller, cluster-secret-store, db-init, external-dns, keda, metrics-server, monitoring-base, nvidia-device-plugin |
+| 2 | argocd-ingress, kube-prometheus-stack, alloy, loki, tempo |
+| 3 | redis |
+| 4 | api, fe, litellm, livekit, vllm |
+| 5 | dlq-handler, mlflow, worker-emergency, worker-regular |
+| 6 | ml-shadow |
 
 - wave 는 만드는 순서만 정합니다. 루트 앱은 하위 앱이 Healthy 가 될 때까지 기다리지 않습니다. 앞 앱이 준비돼야 하는 앱은 `syncPolicy.retry` 로 기다립니다(aws-load-balancer-controller 가 cert-manager 를 기다림).
 - LB Controller 웹훅 인증서는 cert-manager 가 발급합니다(`enableCertManager: true`). 차트 기본값(`genCA`)은 렌더링마다 CA 를 새로 만들어 ArgoCD 재렌더링 때 웹훅 `caBundle` 과 Secret 짝이 깨집니다(12/7, PR #3·#4).
@@ -69,6 +73,8 @@ kind create cluster --config kind/cluster.yaml
 
 ## 규칙
 
+- 이미지 태그는 ai-care-service 의 `build` 워크플로가 커밋합니다. 되돌릴 때는 그 커밋을 `git revert` 합니다.
+- 모니터링·알림 설정은 `manifests/monitoring-base/`(대시보드, Grafana 알림)와 `charts-values/kube-prometheus-stack/values.yaml`(Alertmanager)에 있습니다.
 - 차트 버전 고정, 올릴 때만 PR. 모든 Pod 에 requests·limits.
 - ServiceAccount 이름은 `SPEC-tf-ephemeral.md` 의 Pod Identity 표와 같게 씁니다.
 - AWS 에 저장되는 값은 ASCII 만 씁니다. YAML 주석은 한국어.
